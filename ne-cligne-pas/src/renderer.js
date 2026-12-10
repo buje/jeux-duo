@@ -7,7 +7,6 @@ import { ICONS } from './icons.js';
 
 const LENGTH = 92;
 const HALF = 6.3; // demi-largeur du couloir
-const Z = [-74, -55, -40, -28.5, -20, -13.5, -8.2, -4.6, -4.2]; // une position par pas
 const COLS = 4;
 
 function canvasTexture(w, h, draw, rx = 1, ry = 1) {
@@ -164,7 +163,8 @@ export function createRenderer(canvas) {
 
   const fig = createFigure();
   fig.lamp.shadow.autoUpdate = false;
-  scene.add(fig.root);
+  scene.add(fig.root, fig.hands);
+  const reach = [0, 0]; // avancée de chaque main, de 0 (cachée) à 1,25
 
   const motes = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: 0xbfd0e8, size: 0.06, transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending }));
   {
@@ -190,9 +190,14 @@ export function createRenderer(canvas) {
     icon.rotation.x = -Math.PI / 2;
     icon.position.y = 0.075;
     const g = new T.Group();
-    g.add(slab, icon);
+    // Le symbole transparaît un peu quand une main le couvre, pour rester jouable.
+    const ghost = new T.Mesh(icon.geometry, new T.MeshBasicMaterial({ map: glyphs[i], transparent: true, opacity: 0.34, depthWrite: false, depthTest: false, toneMapped: false }));
+    ghost.rotation.x = -Math.PI / 2;
+    ghost.position.y = 0.075;
+    ghost.renderOrder = 6;
+    g.add(slab, icon, ghost);
     scene.add(g);
-    return { g, slab, icon, glow: 0, bad: 0, push: 0 };
+    return { g, slab, icon, ghost, glow: 0, bad: 0, push: 0 };
   });
 
   let hall = null;
@@ -232,6 +237,7 @@ export function createRenderer(canvas) {
         k.slab.geometry.dispose();
         k.slab.geometry = geo;
         k.icon.scale.set(size * 0.8, size * 0.8, 1);
+        k.ghost.scale.copy(k.icon.scale);
       }
     }
     view.dx = usable / COLS;
@@ -280,14 +286,14 @@ export function createRenderer(canvas) {
 
   let step = -1;
   return {
-    resize, pick, keyAt,
+    resize, pick, keyAt, ready: fig.ready,
     setStep(i) {
       step = i;
       lunge = -1;
-      fig.root.position.set([0, -1.3, 1.4, -0.8, 0.9, -0.5, 0.25, 0, 0][i], 0, Z[i]);
-      fig.root.rotation.y = [0, 0.1, -0.12, 0.08, -0.08, 0.05, 0, 0, 0][i];
-      fig.root.scale.setScalar(1.06);
       fig.setPose(i);
+      // Les mains sont déjà là quand on rouvre les yeux, comme elle.
+      reach[0] = fig.pose.q.hands?.[0] || 0;
+      reach[1] = fig.pose.q.hands?.[1] || 0;
     },
     caught() {
       this.setStep(8);
@@ -313,8 +319,9 @@ export function createRenderer(canvas) {
 
       const flick = calm ? 1 : 0.93 + 0.05 * Math.sin(t * 9.1) + 0.04 * Math.sin(t * 23.7);
       const near = Math.min(1, step / 7);
-      fig.lamp.intensity = (46 - 22 * near * near) * flick * on;
-      torch.intensity = (250 - 205 * near * near) * on; // la lampe du joueur faiblit quand elle approche
+      const close = step >= 6;
+      fig.lamp.intensity = (lunge >= 0 ? 0 : close ? 8 : step === 5 ? 20 : 36) * flick * on;
+      torch.intensity = (lunge >= 0 ? 62 : close ? 26 : 210 - 130 * near) * on; // la lampe du joueur faiblit quand elle approche
       back.intensity = 420 * on;
       ambient.intensity = 0.06 + 0.44 * on;
       desk.intensity = 12 + 22 * on;
@@ -322,18 +329,37 @@ export function createRenderer(canvas) {
       motes.position.y = calm ? 0 : Math.sin(t * 0.21) * 0.5;
       motes.position.x = calm ? 0 : Math.sin(t * 0.13) * 0.7;
 
-      // Quand elle attrape : la tête fonce vers le joueur.
       const p = fig.pose;
       // On cache la pose et pas la lampe : changer le nombre de lumières ferait recompiler les shaders.
-      p.g.visible = dark < 0.9;
+      p.body.visible = dark < 0.9;
       if (lunge >= 0) {
+        // Quand elle attrape : le visage fonce sur le joueur, puis reste collé à la vitre en tremblant.
         lunge += dt;
-        const k = Math.min(1, lunge / 0.22);
-        const e = k * k * (3 - 2 * k);
-        fig.root.position.z = Z[8] + e * 6.3;
-        fig.root.position.y = -(6.05 * Math.cos(0.46) * 1.06 - view.up * 0.5) * e;
-        p.head.rotation.z = calm ? 0 : 0.06 * Math.sin(lunge * 61) * Math.exp(-lunge * 1.5);
+        const k = Math.min(1, lunge / 0.16);
+        const e = k * k;
+        const hold = Math.min(1, lunge / 1.6);
+        const buzz = calm ? 0 : Math.exp(-lunge * 1.1);
+        fig.root.position.z = p.q.z + e * 7 + hold * 1.6;
+        fig.root.position.x = 0.09 * buzz * Math.sin(lunge * 83);
+        // Cadrage : les yeux et la bouche au centre de la moitié du haut.
+        p.body.position.y = view.up * 0.5 - p.q.h * (0.54 - 0.03 * hold) + 0.07 * buzz * Math.sin(lunge * 97);
+        p.body.rotation.z = 0.05 * buzz * Math.sin(lunge * 61);
+        // Mâchoire qui s'ouvre encore pendant le cri.
+        p.body.scale.y = 1 + 0.07 * hold;
+      } else if (step >= 5 && !calm) {
+        // Tout près, une respiration à peine visible. Elle ne se déplace pas.
+        p.body.scale.y = 1 + 0.0035 * Math.sin(t * 1.7);
       }
+
+      // Mains sur les touches, dans la moitié du bas.
+      fig.sides.forEach((g, i) => {
+        g.visible = reach[i] > 0 && dark < 0.9;
+        const slam = lunge >= 0 ? 0.75 + 0.25 * Math.min(1, lunge / 0.1) : 1;
+        const tips = reach[i] * slam * view.low * 0.66;
+        g.position.set((i - 0.5) * 0.5, 0, tips);
+        g.scale.setScalar(Math.max(1, (tips + 0.4) / 8.2) * (view.W / 11 > 1.4 ? 1.2 : 1));
+        g.rotation.y = calm || lunge >= 0 ? 0 : 0.008 * Math.sin(t * 2.3 + i * 2);
+      });
 
       game.keys.forEach((symbol, i) => {
         const k = keys[symbol];
@@ -345,6 +371,7 @@ export function createRenderer(canvas) {
         const go = k.placed ? ease(16) : 1;
         k.placed = true;
         k.g.position.set(k.g.position.x + (s.x - k.g.position.x) * go, -0.16 * k.push, k.g.position.z + (s.z - k.g.position.z) * go);
+        k.ghost.visible = lunge < 0 && step >= 6 && dark < 0.5;
         const play = game.state === 'play' || game.state === 'train' ? 1 : 0.28;
         // Entraînement, ou erreur à la première porte : la bonne touche s'éclaire.
         const help = symbol === game.code[game.typed] && (game.state === 'train' || game.hint > 0) ? 0.6 + 0.4 * Math.sin(t * 5) : 0;
@@ -360,6 +387,7 @@ export function createRenderer(canvas) {
       renderer.clear();
       renderer.setScissorTest(true);
       const half = Math.round(h / 2);
+      fig.hands.visible = false;
       // Haut : fenêtre verticale au-dessus du pli, l'œil à hauteur de son visage.
       renderer.setViewport(0, half, w, h - half);
       renderer.setScissor(0, half, w, h - half);
@@ -369,16 +397,13 @@ export function createRenderer(canvas) {
       renderer.setViewport(0, 0, w, half);
       renderer.setScissor(0, 0, w, half);
       L.set(0, 0.06, low);
-      aim(eye.x, 24 + eye.y, low + 12 + eye.z, L, X, ZN, Y, W / 2, low);
-      if (lunge < 0) return renderer.render(scene, cam);
-      // Pendant la prise, seules ses mains s'abattent sur les touches.
-      const keep = fig.root.position.clone();
-      const parts = [p.head, p.body, p.lantern];
-      fig.root.position.set(0, 0, Z[8] + 1.6 * Math.min(1, lunge / 0.12));
-      for (const o of parts) o.visible = false;
+      aim(eye.x * 0.6, 24 + eye.y, low + 12 + eye.z, L, X, ZN, Y, W / 2, low);
+      // En bas, on ne voit que ses mains : son corps est du côté de la fenêtre.
+      const shown = p.body.visible;
+      p.body.visible = step < 6 && shown;
+      fig.hands.visible = true;
       renderer.render(scene, cam);
-      for (const o of parts) o.visible = true;
-      fig.root.position.copy(keep);
+      p.body.visible = shown;
     },
   };
 }

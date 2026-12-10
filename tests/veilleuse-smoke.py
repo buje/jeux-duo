@@ -49,7 +49,11 @@ with sync_playwright() as p:
     print("réglage", J("() => [__ncp.det.rise, __ncp.det.closedAt]"), "pas", J("() => __ncp.game.step"))
     pg.wait_for_timeout(1500); s0 = J("() => __ncp.game.step")
     pg.wait_for_timeout(4000); assert J("() => __ncp.game.step") == s0, "elle bouge alors qu'on la regarde"
-    wink(); s1 = J("() => __ncp.game.step"); assert s1 == s0 + 1, (s0, s1)
+    # À 8 images par seconde, un clignement simulé peut tomber entre deux images : quelques essais sont permis.
+    for tries in range(1, 6):
+        wink(); s1 = J("() => __ncp.game.step")
+        if s1 != s0: break
+    print("clignement vu à l'essai", tries); assert s1 == s0 + 1, (s0, s1)
     pg.screenshot(path=f"{OUT}/ncp-1.png")
     # Parallaxe : visage décalé vers la gauche de l'image, donc joueur parti vers sa droite.
     J("() => { __cam.dx = -70 }"); pg.wait_for_timeout(900)
@@ -72,6 +76,11 @@ with sync_playwright() as p:
     assert J("() => document.getElementById('cam').srcObject") is None, "caméra restée allumée"
     pg.click("#btn-again"); pg.wait_for_function("() => __ncp.mode === 'play' && __ncp.game.state === 'wake'")
     pg.click("#btn-quit"); assert pg.is_visible("#p-menu") and "1 porte" in pg.inner_text("#best")
+    # Sons : le cri et l'ambiance sortent vraiment.
+    lv = J("""async () => { const s = await import(new URL('../shared/sound.js', location.href)); const a = await import(new URL('src/audio.js', location.href));
+      s.unlock(); await new Promise((r) => setTimeout(r, 300)); a.ambience(0); await new Promise((r) => setTimeout(r, 2500)); const before = s.peak();
+      a.play('caught'); await new Promise((r) => setTimeout(r, 400)); return [before, s.peak()]; }""")
+    print("niveau sonore avant et pendant le cri", lv); assert lv[1] > 0.2 and lv[0] < 0.05
     b.close()
 assert not [e for e in errors if "INFO" not in e], errors
 print("OK")

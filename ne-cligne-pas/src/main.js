@@ -4,7 +4,7 @@ import { createDetector, step as detect, setFront, calibrate } from './blink.js'
 import { createRenderer } from './renderer.js';
 import { GAME, PLACE } from './config.js';
 import { ICONS } from './icons.js';
-import { play } from './audio.js';
+import { play, ambience } from './audio.js';
 import * as tracker from './tracker.js';
 import { advise, startMotion, currentAngle, drawSide } from './placement.js';
 import { BUILD } from './version.js';
@@ -186,8 +186,9 @@ async function start(button, place = true) {
   try {
     // iOS n'affiche qu'une demande d'autorisation à la fois : l'inclinaison puis la caméra.
     await startMotion();
-    await tracker.start(video);
+    await Promise.all([tracker.start(video), r.ready]);
   } catch (e) {
+    tracker.stop(video);
     button.disabled = false;
     button.textContent = label;
     return menu(e?.name === 'NotAllowedError' ? 'Caméra refusée. Autorise-la pour ce site puis réessaie.' : `Ça n'a pas démarré : ${e?.message || e}`);
@@ -289,6 +290,7 @@ function frame(now) {
       heart = 1.25 - 0.6 * k;
     }
   }
+  ambience(mode === 'play' && game.state !== 'train' ? (game.state === 'play' ? 0.25 + (0.75 * game.step) / (GAME.steps - 1) : 0.12) : 0);
   const lights = game.state === 'rest' && game.rest > 0.5 ? 0 : 1;
   r.draw(game, t, dt, head, lights, calm);
 }

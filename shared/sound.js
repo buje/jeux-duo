@@ -117,6 +117,9 @@ export function peak() {
   return max;
 }
 
+// Pour les sons qui ne tiennent pas dans tone() et noise(). Null tant que l'audio n'a pas démarré.
+export const graph = () => (ctx ? { ctx, master } : null);
+
 function out(pan) {
   if (!ctx.createStereoPanner) return master;
   const p = ctx.createStereoPanner();

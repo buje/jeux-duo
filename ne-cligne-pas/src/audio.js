@@ -1,5 +1,110 @@
 // Sons du jeu, synthétisés. Le silence fait le gros du travail.
-import { ready, tone, noise } from '../../shared/sound.js';
+import { ready, tone, noise, graph } from '../../shared/sound.js';
+
+let hiss = null;
+function whiteNoise(ctx) {
+  if (hiss) return hiss;
+  hiss = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const d = hiss.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return hiss;
+}
+function band(ctx, freq, q) {
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq;
+  f.Q.value = q;
+  return f;
+}
+
+// Fond sonore continu : un grondement et une respiration rauque qui se rapproche. level de 0 à 1.
+let bed = null;
+export function ambience(level) {
+  const g = graph();
+  if (!g) return;
+  const { ctx, master } = g;
+  if (!bed) {
+    if (!level) return;
+    const low = ctx.createGain();
+    low.gain.value = 0;
+    for (const f of [41, 43.3, 61.7]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 150;
+      o.connect(lp).connect(low);
+      o.start();
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = whiteNoise(ctx);
+    src.loop = true;
+    const breath = ctx.createGain();
+    breath.gain.value = 0;
+    const throat = band(ctx, 620, 2.2);
+    src.connect(throat).connect(breath);
+    src.connect(band(ctx, 1750, 5)).connect(breath);
+    src.start();
+    low.connect(master);
+    breath.connect(master);
+    bed = { low, breath, throat };
+  }
+  const t = ctx.currentTime;
+  bed.low.gain.setTargetAtTime(level * 0.2, t, 0.4);
+  // Inspiration courte, silence, expiration longue. On ne l'entend que quand elle est proche.
+  const c = (t % 3.4) / 3.4;
+  const air = c < 0.28 ? Math.sin((c / 0.28) * Math.PI) * 0.6 : c > 0.38 && c < 0.88 ? Math.sin(((c - 0.38) / 0.5) * Math.PI) : 0;
+  const rasp = 0.75 + 0.25 * Math.sin(t * 47) * Math.sin(t * 31);
+  bed.breath.gain.setTargetAtTime(Math.max(0, level - 0.5) * 2 * air * rasp * 0.5, t, 0.03);
+  bed.throat.frequency.setTargetAtTime(c < 0.33 ? 900 : 560, t, 0.08);
+}
+
+// Cri : voix instable passée dans des résonances de gorge, saturée, avec du souffle.
+function scream({ ctx, master }) {
+  const t = ctx.currentTime;
+  const end = t + 1.55;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(1, t + 0.03);
+  env.gain.setValueAtTime(1, t + 0.95);
+  env.gain.exponentialRampToValueAtTime(0.001, end);
+  const drive = ctx.createWaveShaper();
+  drive.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 6));
+  const sum = ctx.createGain();
+  sum.gain.value = 0.9;
+  const throat = [780, 1450, 2750, 3900].map((f, i) => {
+    const b = band(ctx, f, 5);
+    const g = ctx.createGain();
+    g.gain.value = [1, 1.1, 0.9, 0.5][i];
+    b.connect(g).connect(sum);
+    return b;
+  });
+  for (const base of [612, 655, 931]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    const pitch = new Float32Array(90);
+    for (let i = 0; i < 90; i++) {
+      const k = i / 89;
+      pitch[i] = base * (0.7 + 0.5 * Math.min(1, k * 7) - 0.25 * k * k) * (1 + (Math.random() - 0.5) * 0.16);
+    }
+    o.frequency.setValueCurveAtTime(pitch, t, 1.5);
+    throat.forEach((b) => o.connect(b));
+    o.start(t);
+    o.stop(end);
+  }
+  const n = ctx.createBufferSource();
+  n.buffer = whiteNoise(ctx);
+  const ng = ctx.createGain();
+  ng.gain.value = 0.7;
+  n.connect(ng);
+  throat.forEach((b) => ng.connect(b));
+  n.start(t);
+  n.stop(end);
+  const level = ctx.createGain();
+  level.gain.value = 0.6;
+  sum.connect(drive).connect(env).connect(level).connect(master);
+}
 
 export function play(name, k = 0) {
   if (!ready()) return;
@@ -39,9 +144,9 @@ export function play(name, k = 0) {
       tone({ freq: 95, to: 45, dur: 0.35, type: 'triangle', gain: 0.6 });
       return;
     case 'caught':
-      [311, 330, 466, 494, 699].forEach((f) => tone({ freq: f, to: f * 1.12, dur: 1.1, type: 'sawtooth', gain: 0.13 }));
-      noise({ freq: 1400, q: 0.7, dur: 0.3, gain: 0.8 });
-      tone({ freq: 70, to: 30, dur: 1, gain: 0.8 });
+      scream(graph());
+      noise({ freq: 300, q: 0.6, dur: 0.3, gain: 0.9 });
+      tone({ freq: 88, to: 28, dur: 1.1, gain: 0.8 });
       return;
   }
 }
