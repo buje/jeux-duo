@@ -92,3 +92,53 @@ test('yeux gardés fermés puis rouverts', () => {
   step(d, { t: 3.1, face: true, yaw: 0, blink: 0.1 });
   assert.equal(d.closed, false);
 });
+
+test('un joueur au score fermé plus faible ou plus fort peut lancer la partie et jouer', () => {
+  for (const [open, shut] of [[0.05, 0.42], [0.05, 0.58], [0.1, 0.9], [0.35, 0.67]]) {
+    const wave = (t) => open + jitter(t) * 0.5 + [1, 3, 5].reduce((s, at) => s + pulse(t, at, 0.3, shut - open), 0);
+    const d = createDetector();
+    const b = play(wave, 7, 30, d).filter((e) => e.type === 'blink');
+    assert.equal(b.length, 3, `${open} à ${shut}`);
+    const e = createDetector();
+    calibrate(e, b);
+    assert.equal(count(play(wave, 7, 30, e), 'blink'), 3, `réglé, ${open} à ${shut}`);
+  }
+});
+
+// Retour de Thomas du 10/12/2026 : à la porte 7, ses clignements n'étaient plus vus. Regard plus bas sur les touches,
+// donc paupières à moitié fermées et course plus courte.
+test('clignements vus même quand le regard reste bas sur les touches', () => {
+  const val = (t) => Array.from({ length: t.length / 2 }, (_, i) => A.indexOf(t[i * 2]) / 61);
+  const down = val(duo.down);
+  const beeps = val(duo.beeps);
+  const real = replay(duo.beeps).filter((e) => e.type === 'blink');
+  for (const every of [1, 2, 3]) for (const lift of [0, 0.08, 0.15]) {
+    let seen = 0;
+    let extra = 0;
+    for (const b of real) {
+      const from = Math.round(b.t0 * 60) - 3;
+      const d = createDetector();
+      calibrate(d, real.slice(0, 3));
+      let hits = 0;
+      for (let i = 0; i < down.length; i += every) {
+        const k = i - 240;
+        const c = k >= 0 && k < 45 ? Math.max(0, Math.min(1, (beeps[from + k] - b.base) / (b.peak - b.base))) : 0;
+        const base = down[i] + lift;
+        hits += count(step(d, { t: i / 60, face: true, yaw: 0, blink: base + (b.peak - base) * c }), 'blink');
+      }
+      seen += hits > 0;
+      extra += Math.max(0, hits - 1);
+    }
+    assert.ok(seen >= 9 && extra === 0, `${60 / every} images par seconde, +${lift} : ${seen} vus, ${extra} en trop`);
+  }
+});
+test('aller-retour rapides du regard entre le code et les touches : aucun clignement', () => {
+  const d = createDetector();
+  let v = 0.3;
+  let n = 0;
+  for (let i = 0; i < 30 * 60; i++) {
+    v += ((Math.floor(i / 14) % 2 ? 0.49 : 0.3) - v) * 0.55;
+    n += count(step(d, { t: i / 30, face: true, yaw: 0, blink: v }), 'blink');
+  }
+  assert.equal(n, 0);
+});

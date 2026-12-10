@@ -307,6 +307,8 @@ export function createRenderer(canvas) {
     fig.lamp.intensity = 0;
   }
 
+  let sharp = 2; // finesse maximale, baissée si le téléphone chauffe et ralentit
+  let slow = 0;
   let hall = null;
   const view = { w: 1, h: 1, W: 11, up: 7, low: 7, key: 2 };
   const eye = { x: 0, y: 0, z: 0 };
@@ -317,7 +319,7 @@ export function createRenderer(canvas) {
   function resize() {
     const w = canvas.clientWidth || 1;
     const h = canvas.clientHeight || 1;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, sharp);
     view.w = w;
     view.h = h;
     renderer.setPixelRatio(dpr);
@@ -413,6 +415,12 @@ export function createRenderer(canvas) {
     // head : déplacement de la tête en cm depuis la position de repos. lights : 0 éteint, 1 allumé.
     draw(game, t, dt, head, lights, calm, party = null) {
       if (step < 0) return;
+      slow = dt > 1 / 42 && dt < 0.1 ? slow + dt : Math.max(0, slow - dt);
+      if (slow > 2.5 && sharp > 1.2) {
+        sharp -= 0.4;
+        slow = 0;
+        resize();
+      }
       const ease = (r) => 1 - Math.exp(-dt * r);
       const lim = (v, a) => a * Math.tanh(v / a);
       eye.x += (lim(head.x * 0.55, 4.2) - eye.x) * ease(16);

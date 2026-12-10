@@ -21,7 +21,7 @@ body { color: var(--bone); }
 #btn-quit { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom)); pointer-events: auto; border: 0; background: none; color: var(--bone); opacity: 0.6; font-size: 14px; font-weight: 500; padding: 10px; }
 #say { position: absolute; left: 50%; top: 25%; transform: translate(-50%, -50%); width: min(88%, 460px); text-align: center; font-size: clamp(22px, 5.4vmin, 34px); font-weight: 700; line-height: 1.25; text-shadow: 0 2px 14px #000, 0 0 4px #000; }
 /* En jeu, les messages restent juste au-dessus du pli pour ne pas la cacher. */
-#hud.low #say { top: 44%; font-size: clamp(18px, 4.2vmin, 26px); }
+#hud.low #say { top: 42%; font-size: clamp(18px, 4.2vmin, 26px); }
 #say:empty { display: none; }
 
 /* Les panneaux occupent la moitié du bas, pour ne jamais couvrir le pli ni la Veilleuse. */
@@ -87,3 +87,14 @@ a.back { color: var(--bone); padding: 8px; }
 #doors svg.open { fill: #80ffb8; opacity: 0.75; }
 #hud.party #doors { display: none; }
 @media (max-width: 559px) { #locks { font-size: 12px; } #score { left: 64%; } }
+
+/* Chrono du verrou, juste au-dessus du pli : visible sans quitter les touches des yeux et sans la cacher. */
+#clock { position: absolute; left: 50%; bottom: calc(50% + 8px); transform: translateX(-50%); width: min(88%, 620px); height: 9px; border-radius: 5px; background: rgba(3, 4, 6, 0.75); overflow: hidden; }
+#clock[hidden] { display: none; }
+#clock i { display: block; height: 100%; background: var(--lamp); transform-origin: left; border-radius: 5px; }
+#clock.hurry i { background: #ff4d4d; }
+/* Témoin de détection : se ferme quand le jeu voit tes yeux fermés. */
+#eye { position: absolute; right: max(10px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); width: clamp(26px, 5.5vmin, 38px); height: clamp(26px, 5.5vmin, 38px); fill: #80ffb8; opacity: 0.8; filter: drop-shadow(0 0 3px #000); }
+#eye.shut { fill: var(--lamp); opacity: 1; }
+#eye.lost { fill: #ff4d4d; opacity: 1; }
+.link.tiny { font-size: 11px; padding: 4px; opacity: 0.45; color: var(--bone); }

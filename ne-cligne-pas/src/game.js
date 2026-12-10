@@ -8,7 +8,7 @@ const SYMBOLS = 8;
 export function createGame({ cfg = GAME, rng = Math.random, training = false } = {}) {
   const g = {
     cfg, rng, state: 'wake', woken: 0, time: 0, step: 0, door: 1, lock: 0, code: [], typed: 0,
-    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0, busy: 0, hint: 0, opened: 0, score: 0, lockTime: 0, driftIn: Infinity, grace: 0,
+    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0, hits: 0, played: 0, busy: 0, hint: 0, opened: 0, score: 0, driftIn: Infinity, limit: Infinity, left: Infinity,
   };
   // Entraînement : un code sans danger, avant le réveil.
   if (training) {
@@ -28,11 +28,19 @@ function shuffle(a, rng) {
 
 const between = (g, [a, b]) => a + g.rng() * (b - a);
 
+// Temps accordé pour n symboles au verrou en cours.
+export function timeFor(g, n) {
+  const { base, pace } = g.cfg.clock;
+  const all = g.cfg.doors.reduce((a, d) => a + d.locks, 0);
+  const done = g.cfg.doors.slice(0, g.door - 1).reduce((a, d) => a + d.locks, 0) + g.lock;
+  const each = pace[0] + ((pace[1] - pace[0]) * done) / (all - 1);
+  return base + n * (each + (doorOf(g).shuffle ? g.cfg.slide : 0));
+}
+
 export const doorOf = (g) => g.cfg.doors[g.door - 1];
 
 function newLock(g) {
   const n = doorOf(g).len;
-  g.lockTime = 0;
   g.code = [];
   while (g.code.length < n) {
     const s = Math.floor(g.rng() * SYMBOLS);
@@ -40,6 +48,7 @@ function newLock(g) {
   }
   g.typed = 0;
   shuffle(g.keys, g.rng);
+  g.limit = g.left = g.state === 'train' ? Infinity : timeFor(g, n) + (g.lock === 0 ? g.cfg.clock.lead : 0);
 }
 
 const planDrift = (g) => (doorOf(g).drift ? between(g, doorOf(g).drift) : Infinity);
@@ -59,7 +68,6 @@ function drift(g) {
     while (g.keys.join() === before);
   }
   g.busy = g.cfg.slide;
-  g.grace = g.cfg.slide + g.cfg.grace;
   g.driftIn = planDrift(g);
   return { type: 'drift' };
 }
@@ -73,8 +81,9 @@ function openDoor(g) {
   g.driftIn = planDrift(g);
 }
 
-function advance(g, why) {
-  if (g.time - g.lastStep < g.cfg.cooldown) return [];
+// force : une erreur ou un temps écoulé coûte toujours un pas, même juste après un clignement.
+function advance(g, why, force = false) {
+  if (!force && g.time - g.lastStep < g.cfg.cooldown) return [];
   g.lastStep = g.time;
   g.step++;
   if (g.step < g.cfg.steps) return [{ type: 'step', step: g.step, why }];
@@ -99,7 +108,6 @@ export function update(g, dt, unseen) {
   g.time += dt;
   g.busy = Math.max(0, g.busy - dt);
   g.hint = Math.max(0, g.hint - dt);
-  g.grace = Math.max(0, g.grace - dt);
   if (g.state === 'rest') {
     g.rest -= dt;
     if (g.rest > 0) return [];
@@ -110,10 +118,16 @@ export function update(g, dt, unseen) {
   if (g.state !== 'play') return [];
   const events = [];
   g.startleIn -= dt;
-  g.lockTime += dt;
+  g.played += dt;
   if (g.startleIn <= 0) {
     g.startleIn = between(g, g.cfg.startleGap);
     events.push({ type: 'startle' });
+  }
+  g.left -= dt;
+  if (g.left <= 0) {
+    g.limit = g.left = timeFor(g, g.code.length - g.typed);
+    events.push({ type: 'timeout' }, ...advance(g, 'time', true));
+    if (g.state !== 'play') return events;
   }
   g.driftIn -= dt;
   if (g.driftIn <= 0) events.push(drift(g));
@@ -133,12 +147,14 @@ export function tap(g, index) {
     // Le code reste où il en est : on attend toujours le même symbole.
     g.errors++;
     if (g.door === 1) g.hint = 1.5;
-    const punish = g.state === 'play' && doorOf(g).punish && g.grace === 0;
-    return [{ type: 'wrong', index, punish }, ...(punish ? advance(g, 'wrong') : [])];
+    return [{ type: 'wrong', index }, ...(g.state === 'play' ? advance(g, 'wrong', true) : [])];
   }
   g.typed++;
   const pt = g.cfg.points;
-  if (g.state === 'play') g.score += pt.symbol * g.door;
+  if (g.state === 'play') {
+    g.score += pt.symbol * g.door;
+    g.hits++;
+  }
   g.hint = 0;
   const events = [{ type: 'right', index, typed: g.typed }];
   if (g.typed < g.code.length) {
@@ -155,8 +171,8 @@ export function tap(g, index) {
     return events;
   }
   g.lock++;
-  // Prime de vitesse : le temps gagné sur l'allure de référence.
-  const saved = Math.max(0, g.code.length * pt.pace - g.lockTime);
+  // Prime de vitesse : le temps qui restait au chrono.
+  const saved = Math.max(0, g.left);
   g.score += Math.round(pt.lock + saved * pt.speed) * g.door;
   events.push({ type: 'unlock', lock: g.lock });
   if (g.lock < doorOf(g).locks) {

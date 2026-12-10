@@ -5,10 +5,11 @@ import * as scores from './scores.js';
 import { createDetector, step as detect, setFront, calibrate } from './blink.js';
 import { createRenderer } from './renderer.js';
 import { GAME, PLACE } from './config.js';
-import { ICONS, DOOR } from './icons.js';
+import { ICONS, DOOR, EYE } from './icons.js';
 import { play, ambience, music } from './audio.js';
 import * as tracker from './tracker.js';
 import { advise, startMotion, currentAngle, drawSide } from './placement.js';
+import { packTrace } from './report.js';
 import { BUILD } from './version.js';
 import { unlock, isEnabled, setEnabled } from '../../shared/sound.js';
 
@@ -33,6 +34,12 @@ const head = { x: 0, y: 0, z: 0 };
 const later = (s, f) => timers.push(setTimeout(f, s * 1000));
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 let party = null;
+let lastSample = 0; // dernière image analysée, pour repérer une caméra figée
+let frozen = false;
+let restarts = 0;
+let journal = null; // mesures de la partie, copiables en cas de souci
+let tickAt = 0;
+let wink = 0;
 let entry = null; // dernier score enregistré
 let backTo = 'p-menu';
 const dare = scores.readChallenge(location.search);
@@ -89,7 +96,7 @@ function react(events) {
         heart = 0.5;
         if (e.why === 'unseen') say('Regarde-la !', 1);
         // Sur une erreur, on la regarde : la lumière cligne à la place du joueur.
-        if (e.why === 'wrong') r.blackout();
+        if (e.why === 'wrong' || e.why === 'time') r.blackout();
         break;
       case 'caught':
         caught(e.why);
@@ -104,7 +111,7 @@ function react(events) {
         $('code').classList.remove('miss');
         void $('code').offsetWidth; // relance l'animation
         $('code').classList.add('miss');
-        say(e.punish ? 'Erreur. Elle avance.' : 'Touche d\'abord le symbole orange', game.state === 'train' ? 0 : 1.6);
+        say(game.state === 'train' ? 'Touche d\'abord le symbole orange' : 'Erreur. Elle avance.', game.state === 'train' ? 0 : 1.4);
         break;
       case 'unlock':
         play('unlock');
@@ -123,8 +130,12 @@ function react(events) {
           play('door');
           r.setStep(e.step);
           say(`Porte ${e.door} sur ${GAME.doors.length}. Pas de repos.`, 1.6);
-        } else say(doorOf(game).rest ? 'Ne cligne plus.' : 'Plus de repos. Les touches bougent et chaque erreur la fait avancer.', doorOf(game).rest ? 1.8 : 4);
+        } else say(doorOf(game).rest ? 'Ne cligne plus.' : 'Plus de repos. Et les touches bougent toutes seules.', doorOf(game).rest ? 1.8 : 4);
         drawCode();
+        break;
+      case 'timeout':
+        play('wrong');
+        say('Temps écoulé. Elle avance.', 1.4);
         break;
       case 'drift':
         play('drift');
@@ -151,7 +162,7 @@ function caught(why) {
   $('shot').hidden = true;
   // La photo part un peu après le sursaut, le temps que la tête réagisse.
   later(0.5, snap);
-  later(1.7, () => finish(why === 'blink' ? `Pris à la porte ${game.door}, au clignement numéro ${game.blinks}.` : why === 'wrong' ? `Pris à la porte ${game.door}, sur une erreur de symbole.` : `Pris à la porte ${game.door}, les yeux ailleurs.`));
+  later(1.7, () => finish(why === 'blink' ? `Pris à la porte ${game.door}, au clignement numéro ${game.blinks}.` : why === 'time' ? `Pris à la porte ${game.door}, temps écoulé.` : why === 'wrong' ? `Pris à la porte ${game.door}, sur une erreur de symbole.` : `Pris à la porte ${game.door}, les yeux ailleurs.`));
 }
 
 function snap() {
@@ -182,6 +193,8 @@ function finish(text) {
     more = d > 0 ? ` Défi gagné contre ${who}, ${scores.format(d)} points devant.` : ` Il te manque ${scores.format(1 - d)} points pour battre ${who}.`;
   } else if (game.score > before && before) more = ' Nouveau record.';
   else if (place > 1) more = ` ${place}e score sur ce téléphone.`;
+  $('over-text').textContent = text + more;
+  if (game.hits > 5) more += ` Ton rythme\u00a0: ${(game.played / game.hits).toFixed(1).replace('.', ',')} s par symbole.`;
   $('over-text').textContent = text + more;
   $('name').value = scores.myName();
   $('btn-save').hidden = $('shot').hidden;
@@ -357,6 +370,10 @@ function begin() {
   rest = null;
   heart = 0;
   mode = 'play';
+  lastSample = performance.now();
+  frozen = false;
+  restarts = 0;
+  journal = { doors: {}, trace: [], restarts: [] };
   party = null;
   $('hud').classList.remove('party');
   r.setStep(0);
@@ -369,6 +386,68 @@ function begin() {
   drawCode();
 }
 
+// Mesures par porte et courbe des 25 dernières secondes. Des scores seulement, jamais d'image.
+function note(s, events) {
+  const d = (journal.doors[game.door] ||= { n: 0, perdues: 0, t0: s.t, t1: s.t, base: [1, 0], vus: 0, regards: 0 });
+  d.n++;
+  d.t1 = s.t;
+  if (!s.face) d.perdues++;
+  if (det.base !== null) d.base = [Math.min(d.base[0], det.base), Math.max(d.base[1], det.base)];
+  for (const e of events) {
+    if (e.type === 'blink') d.vus++;
+    if (e.type === 'gaze' || e.type === 'hold') d.regards++;
+  }
+  journal.trace.push({ face: s.face, blink: s.blink, down: s.down });
+  if (journal.trace.length > 750) journal.trace.shift();
+}
+
+// Caméra figée (iOS la coupe parfois) : on met le jeu en pause et on la relance, au lieu de laisser jouer sans détection.
+async function watchCamera(now) {
+  if (frozen || now - lastSample < 900) return;
+  frozen = true;
+  say('La caméra s\'est arrêtée, je la relance…');
+  const at = mode;
+  journal?.restarts.push(`porte ${game.door}`);
+  for (let i = 0; i < 3; i++) {
+    try {
+      await tracker.start(video);
+      if (mode !== at) return tracker.stop(video);
+      det.base = null;
+      det.pulse = null;
+      restarts++;
+      lastSample = performance.now();
+      frozen = false;
+      say('C\'est reparti.', 1);
+      return;
+    } catch {
+      await new Promise((ok) => setTimeout(ok, 700));
+      if (mode !== at) return;
+    }
+  }
+  menu('La caméra ne répond plus. Recharge la page pour rejouer.');
+}
+
+function drawWatch(dt) {
+  const on = game.state === 'play' && mode === 'play' && Number.isFinite(game.limit);
+  $('clock').hidden = !on;
+  if (on) {
+    const k = Math.max(0, game.left / game.limit);
+    $('clock').firstElementChild.style.transform = `scaleX(${k})`;
+    const hurry = game.left < 3;
+    $('clock').classList.toggle('hurry', hurry);
+    const s = Math.ceil(game.left);
+    if (hurry && s !== tickAt) play('tick', 3 - s);
+    tickAt = s;
+  }
+  wink = Math.max(0, wink - dt);
+  const state = !sample?.face || frozen ? 'lost' : wink > 0 || det.closed ? 'shut' : 'open';
+  if ($('eye').dataset.s !== state) {
+    $('eye').dataset.s = state;
+    $('eye').setAttribute('class', state);
+    $('eye').firstElementChild.setAttribute('d', EYE[state]);
+  }
+}
+
 function onSample(s) {
   const changed = s.face !== sample?.face;
   sample = s;
@@ -378,8 +457,11 @@ function onSample(s) {
     if (s.face) setFront(det, s.yaw);
     if (changed) askWake();
   }
-  for (const e of detect(det, s)) {
+  const seen = detect(det, s);
+  if (journal && mode === 'play') note(s, seen);
+  for (const e of seen) {
     if (e.type !== 'blink') continue;
+    wink = 0.35;
     if (mode === 'party') {
       if (party) onParty(partyBlink(party));
       continue;
@@ -412,15 +494,23 @@ function frame(now) {
   if (mode === 'play' || mode === 'place' || mode === 'party') {
     try {
       const s = tracker.read(video, now);
-      if (s && mode !== 'place') onSample(s);
-      else if (s) sample = s;
+      const alive = tracker.alive(video, now);
+      if (s && alive) lastSample = now;
+      if (s && !frozen && (mode === 'place' || alive)) {
+        if (mode === 'place') sample = s;
+        else onSample(s);
+      }
     } catch (e) {
       menu(`La détection s'est arrêtée : ${e.message}`);
     }
   }
+  if (mode === 'play' || mode === 'party') {
+    watchCamera(now);
+    drawWatch(dt);
+  }
   if (mode === 'place') showPlace();
   if (mode === 'play') {
-    react(update(game, dt, det.away || det.closed));
+    if (!frozen) react(update(game, dt, det.away || det.closed));
     if (sayT > 0 && (sayT -= dt) <= 0) say('');
   }
   if (mode === 'party') {
@@ -446,6 +536,7 @@ $('stage').addEventListener('pointerdown', (e) => {
   const b = $('stage').getBoundingClientRect();
   const i = r.pick(e.clientX - b.left, e.clientY - b.top, b.width, b.height);
   if (i < 0) return;
+  if (frozen) return;
   if (mode === 'party') {
     // Pendant la fête, les touches jouent des notes.
     r.flash('right', game.keys[i]);
@@ -467,6 +558,18 @@ $('btn-menu').onclick = () => menu();
 $('btn-scores').onclick = () => showScores('p-menu');
 $('btn-list').onclick = () => showScores('p-over');
 $('btn-close').onclick = () => { $('p-scores').hidden = true; $(backTo).hidden = false; };
+$('btn-data').onclick = async () => {
+  const round = (v) => Math.round(v * 100) / 100;
+  const doors = Object.fromEntries(Object.entries(journal?.doors || {}).map(([k, d]) => [k, { sec: round(d.t1 - d.t0), ips: round(d.n / Math.max(0.1, d.t1 - d.t0)), perdues: d.perdues, base: d.base.map(round), vus: d.vus, regards: d.regards }]));
+  const text = JSON.stringify({ jeu: 'ne-cligne-pas', build: BUILD, porte: game.door, score: game.score, erreurs: game.errors, rythme: round(game.played / Math.max(1, game.hits)), ferme: [round(det.shut0), round(det.shut)], relances: journal?.restarts, moteur: tracker.info, doors, fin: packTrace(journal?.trace || []) });
+  try {
+    await navigator.clipboard.writeText(text);
+    $('btn-data').textContent = 'Copié, colle-le dans la conversation';
+  } catch {
+    $('btn-data').textContent = 'La copie a été refusée';
+  }
+  setTimeout(() => ($('btn-data').textContent = 'Souci de détection ? Copier les mesures'), 3000);
+};
 $('name').onchange = rename;
 $('name').onkeydown = (e) => { if (e.key === 'Enter') $('name').blur(); };
 $('btn-dare').onclick = async () => {
@@ -531,4 +634,4 @@ menu();
 requestAnimationFrame(frame);
 
 // Accès pour les tests.
-window.__ncp = { r, get game() { return game; }, get mode() { return mode; }, get det() { return det; }, get party() { return party; }, head, startParty: () => { game.state = 'won'; startParty(); } };
+window.__ncp = { r, get game() { return game; }, get mode() { return mode; }, get det() { return det; }, get sample() { return sample; }, get party() { return party; }, head, startParty: () => { game.state = 'won'; startParty(); } };

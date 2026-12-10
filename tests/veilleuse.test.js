@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, blink, update, tap, rankOf } from '../ne-cligne-pas/src/game.js';
+import { createGame, blink, update, tap, rankOf, timeFor } from '../ne-cligne-pas/src/game.js';
 import { GAME } from '../ne-cligne-pas/src/config.js';
 import { insert, readChallenge, challengeLink, format } from '../ne-cligne-pas/src/scores.js';
 
@@ -22,13 +22,15 @@ test('trois clignements lancent la partie sans faire avancer la Veilleuse', () =
 });
 test('un clignement = un pas, la prise arrive au dernier', () => {
   const g = started();
+  g.left = Infinity;
   for (let i = 1; i < GAME.steps; i++) { assert.equal(blink(g)[0].type, 'step'); update(g, 1, false); }
   assert.equal(blink(g)[0].type, 'caught');
   assert.equal(g.state, 'caught');
   assert.deepEqual(blink(g), []);
 });
-test('elle ne bouge jamais quand on la regarde', () => {
+test('elle ne bouge pas quand on la regarde, tant qu\'il reste du temps', () => {
   const g = started();
+  g.left = Infinity;
   for (let i = 0; i < 6000; i++) update(g, 1 / 60, false);
   assert.equal(g.step, 0);
 });
@@ -125,25 +127,52 @@ test('classement et liens de défi', () => {
 
 const atDoor = (n) => { const g = started(); while (g.door < n) { openDoor(g); if (g.state === 'rest') update(g, 5, false); } update(g, 1, false); g.step = 0; return g; };
 const wrongKey = (g) => (g.keys.indexOf(g.code[g.typed]) + 1) % 8;
-test('portes 1 à 3 : une erreur ne coûte rien et les touches ne bougent pas seules', () => {
+test('dès la première porte, chaque erreur fait avancer, même deux de suite ou juste après un clignement', () => {
+  for (let n = 1; n <= 8; n++) {
+    const g = atDoor(n);
+    g.driftIn = Infinity;
+    assert.deepEqual(tap(g, wrongKey(g)).map((e) => e.type), ['wrong', 'step'], `porte ${n}`);
+    assert.equal(tap(g, wrongKey(g))[1].type, 'step');
+    blink(g);
+    const at = g.step;
+    tap(g, wrongKey(g));
+    assert.equal(g.step, at + 1);
+  }
+  const g = atDoor(4);
+  g.step = GAME.steps - 1;
+  g.driftIn = Infinity;
+  assert.deepEqual(tap(g, wrongKey(g)).at(-1), { type: 'caught', why: 'wrong' });
+});
+test('portes 1 à 3 : les touches ne bougent pas seules', () => {
   for (const n of [1, 2, 3]) {
     const g = atDoor(n);
     const before = g.keys.join();
-    for (let i = 0; i < 30 * 30; i++) update(g, 1 / 30, false);
-    tap(g, wrongKey(g));
-    assert.equal(g.step, 0);
+    for (let i = 0; i < 30 * 30; i++) { g.left = 9; update(g, 1 / 30, false); }
     assert.equal(g.keys.join(), before);
   }
 });
-test('à partir de la porte 4, une erreur fait avancer la Veilleuse, jusqu\'à la prise', () => {
-  const g = atDoor(4);
-  g.driftIn = Infinity;
-  const ev = tap(g, wrongKey(g));
-  assert.deepEqual(ev.map((e) => e.type), ['wrong', 'step']);
-  assert.equal(g.step, 1);
+test('chrono : le temps se réduit à chaque verrou d\'une porte et l\'allure à chaque verrou du jeu', () => {
+  const g = started();
+  let last = Infinity;
+  GAME.doors.forEach((d, i) => {
+    g.door = i + 1;
+    for (g.lock = 0; g.lock < d.locks; g.lock++) {
+      const each = timeFor(g, 2) - timeFor(g, 1) - (d.shuffle ? GAME.slide : 0);
+      assert.ok(each < last);
+      last = each;
+    }
+  });
+});
+test('temps écoulé : un pas, le code est gardé et le chrono repart pour ce qui reste', () => {
+  const g = started();
+  tap(g, g.keys.indexOf(g.code[0]));
+  g.left = 0.01;
+  assert.deepEqual(update(g, 0.02, false).map((e) => e.type), ['timeout', 'step']);
+  assert.equal(g.typed, 1);
+  assert.equal(g.left, timeFor(g, g.code.length - 1));
   g.step = GAME.steps - 1;
-  update(g, 1, false);
-  assert.deepEqual(tap(g, wrongKey(g)).at(-1), { type: 'caught', why: 'wrong' });
+  g.left = 0.01;
+  assert.deepEqual(update(g, 0.02, false).at(-1), { type: 'caught', why: 'time' });
 });
 test('à partir de la porte 4, les touches changent de place sans qu\'on y touche', () => {
   for (let n = 4; n <= 8; n++) {
@@ -151,6 +180,7 @@ test('à partir de la porte 4, les touches changent de place sans qu\'on y touch
     let moves = 0;
     let keys = g.keys.join();
     for (let i = 0; i < 30 * 30; i++) {
+      g.left = 9;
       for (const e of update(g, 1 / 30, false)) if (e.type === 'drift') { moves++; assert.notEqual(g.keys.join(), keys); keys = g.keys.join(); }
     }
     const [a, b] = GAME.doors[n - 1].drift;
@@ -159,14 +189,11 @@ test('à partir de la porte 4, les touches changent de place sans qu\'on y touch
     assert.deepEqual([...g.keys].sort(), [0, 1, 2, 3, 4, 5, 6, 7]);
   }
 });
-test('juste après un déplacement, un doigt déjà parti n\'est pas puni', () => {
+test('une touche qui glisse ne répond pas, ensuite l\'erreur compte', () => {
   const g = atDoor(4);
   g.driftIn = 0.01;
   update(g, 0.02, false);
   assert.deepEqual(tap(g, wrongKey(g)), []);
   update(g, GAME.slide + 0.05, false);
-  assert.deepEqual(tap(g, wrongKey(g)).map((e) => e.type), ['wrong']);
-  update(g, GAME.grace, false);
-  g.driftIn = Infinity;
   assert.equal(tap(g, wrongKey(g))[1].type, 'step');
 });

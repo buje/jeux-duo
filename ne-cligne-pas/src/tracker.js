@@ -5,6 +5,7 @@ const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
 let landmarker = null;
+let lastTime = -1;
 export const info = { delegate: '', video: '' };
 
 async function loadModel() {
@@ -28,10 +29,15 @@ async function loadModel() {
   }
 }
 
+// 30 images par seconde : la détection y est aussi bonne qu'à 60 (tests) et le téléphone chauffe deux fois moins.
 export async function start(video) {
+  stop(video);
+  lastTime = -1;
+  mini.same = 0;
+  mini.last = null;
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Ce navigateur ne donne pas accès à la caméra.');
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } },
+    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
     audio: false,
   });
   try {
@@ -50,7 +56,29 @@ export function stop(video) {
   video.srcObject = null;
 }
 
-let lastTime = -1;
+// Une caméra coupée peut laisser la vidéo avancer sur une image noire ou figée : on regarde la piste elle-même.
+// On compare aussi une miniature toutes les 0,3 s : un vrai capteur ne donne jamais deux fois les mêmes pixels.
+const mini = { g: null, last: null, at: 0, same: 0 };
+export function alive(video, now) {
+  const track = video.srcObject?.getVideoTracks()[0];
+  if (!track || track.readyState !== 'live' || track.muted) return false;
+  if (now - mini.at > 300 && video.readyState >= 2) {
+    mini.at = now;
+    if (!mini.g) {
+      const c = document.createElement('canvas');
+      c.width = 40;
+      c.height = 30;
+      mini.g = c.getContext('2d', { willReadFrequently: true });
+    }
+    mini.g.drawImage(video, 0, 0, 40, 30);
+    const px = mini.g.getImageData(0, 0, 40, 30).data;
+    const equal = mini.last && px.every((v, i) => v === mini.last[i]);
+    mini.same = equal ? mini.same + 1 : 0;
+    mini.last = px;
+  }
+  return mini.same < 4;
+}
+
 // Renvoie null s'il n'y a pas de nouvelle image.
 export function read(video, now) {
   if (!landmarker || !video.srcObject || video.readyState < 2 || video.currentTime === lastTime) return null;

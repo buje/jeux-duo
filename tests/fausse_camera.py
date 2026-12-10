@@ -18,7 +18,7 @@ CAMERA = """
   window.__cam = { closed: 0, face: true, dx: 0, eyes: %s };
   setInterval(() => {
     g.setTransform(1, 0, 0, 1, 0, 0); if (!__cam.face) { g.fillStyle = '#334'; g.fillRect(0, 0, 640, 480); return; }
-    g.setTransform(1, 0, 0, 1, __cam.dx, 0); g.drawImage(img, 0, 0);
+    g.setTransform(1, 0, 0, 1, __cam.dx, 0); g.drawImage(img, __cam.still ? 0 : Math.sin(performance.now() / 300) * 1.5, 0);
     if (__cam.closed) for (const [x, y] of __cam.eyes) {
       g.fillStyle = '#c99a80'; g.beginPath(); g.ellipse(x, y, 22, 11, 0, 0, 7); g.fill();
       g.strokeStyle = '#3a2018'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 4, 19, 6, 0, 0.1, 3.04); g.stroke();

@@ -47,6 +47,7 @@ with sync_playwright() as p:
         wink()
     assert J("() => __ncp.game.state") == "play", "réveil non détecté"
     print("réglage", J("() => [__ncp.det.rise, __ncp.det.closedAt]"), "pas", J("() => __ncp.game.step"))
+    J("() => { window.__calm = setInterval(() => { const g = __ncp.game; if (g.state === 'play') g.left = g.limit; }, 50); }") # chrono neutralisé pour les vérifications lentes
     pg.wait_for_timeout(1500); s0 = J("() => __ncp.game.step")
     pg.wait_for_timeout(4000); assert J("() => __ncp.game.step") == s0, "elle bouge alors qu'on la regarde"
     # À 8 images par seconde, un clignement simulé peut tomber entre deux images : quelques essais sont permis.
@@ -61,7 +62,7 @@ with sync_playwright() as p:
     J("() => { __cam.dx = 0 }"); pg.wait_for_timeout(700)
     # Une erreur puis une porte entière.
     press(True); assert J("() => __ncp.game.typed") == 1
-    press(False); assert J("() => __ncp.game.typed") == 1 and J("() => __ncp.game.errors") == 2
+    press(False); assert J("() => __ncp.game.typed") == 1 and J("() => __ncp.game.errors") == 2 and J("() => __ncp.game.step") == s1 + 1
     for _ in range(40):
         if J("() => __ncp.game.state") != "play": break
         press(True)
@@ -70,6 +71,15 @@ with sync_playwright() as p:
     pg.wait_for_function("() => __ncp.game.door === 2")
     # Règles dures de la porte 4 : erreur punie et touches qui bougent seules.
     assert J("() => document.querySelectorAll('#doors svg').length") == 8 and "sur 8" in pg.inner_text("#locks")
+    # Chrono visible, temps écoulé puni, caméra figée relancée sans perdre la partie.
+    J("() => { clearInterval(__calm); __ncp.game.step = 1; }"); assert pg.is_visible("#clock")
+    J("() => { __ncp.game.left = 0.02 }"); pg.wait_for_timeout(400); assert J("() => __ncp.game.step") == 2 and "Temps" in pg.inner_text("#say")
+    J("() => { __ncp.game.left = 60; document.getElementById('cam').srcObject.getTracks().forEach((t) => t.stop()); }")
+    pg.wait_for_function("() => document.getElementById('say').textContent.includes('reparti')", timeout=30000); print("caméra coupée : relancée")
+    J("() => { __ncp.game.left = 60; __cam.still = true; }"); pg.wait_for_function("() => document.getElementById('say').textContent.includes('relance')", timeout=30000)
+    J("() => { __cam.still = false; }"); pg.wait_for_function("() => document.getElementById('say').textContent.includes('reparti')", timeout=30000); print("image figée : relancée")
+    J("() => { __ncp.game.step = 2; }")
+    J("() => { window.__calm = setInterval(() => { const g = __ncp.game; if (g.state === 'play') g.left = g.limit; }, 50); }")
     J("() => { const g = __ncp.game; g.door = 4; g.driftIn = 999; g.step = 2; }"); press(False); pg.wait_for_timeout(300)
     assert J("() => __ncp.game.step") == 3 and "Elle avance" in pg.inner_text("#say"), pg.inner_text("#say")
     k0 = J("() => __ncp.game.keys.join()"); J("() => { __ncp.game.driftIn = 0.01 }"); pg.wait_for_timeout(700); assert J("() => __ncp.game.keys.join()") != k0

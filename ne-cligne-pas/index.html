@@ -20,6 +20,8 @@
 
   <div id="hud" hidden>
     <div id="code" aria-label="Code à recopier"></div>
+    <div id="clock"><i></i></div>
+    <svg id="eye" viewBox="0 0 256 256" role="img" aria-label="Suivi des yeux"><path/></svg>
     <div id="doors" role="img"></div>
     <div id="locks"></div>
     <div id="score"></div>
@@ -39,7 +41,7 @@
     <h1>Ne cligne pas</h1>
     <p class="rule" id="defi" hidden></p>
     <p class="rule" id="tagline">Elle n'avance que quand tu ne la vois pas.</p>
-    <p>Pose le téléphone plié sur une table. En bas, touche les symboles affichés en haut, dans l'ordre. Chaque clignement la rapproche. <b>Ouvre les 8 portes pour sortir.</b></p>
+    <p>Pose le téléphone plié sur une table. En bas, touche les symboles affichés en haut, dans l'ordre. Un clignement, une erreur ou le temps écoulé la rapproche. <b>Ouvre les 8 portes pour sortir.</b></p>
     <button class="go" id="btn-play">Jouer</button>
     <p class="best" id="best"></p>
     <p class="small">Le jeu utilise la caméra avant. L'image est analysée sur le téléphone et n'est pas envoyée. Peut faire sursauter.</p>
@@ -62,6 +64,7 @@
       <label id="who">Ton nom <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Anonyme"></label>
       <div class="pair"><button class="go" id="btn-again">Rejouer</button><button class="go alt" id="btn-dare">Défier un ami</button></div>
       <p class="links"><button class="link" id="btn-save">Partager la photo</button><button class="link" id="btn-list">Scores</button><button class="link" id="btn-menu">Menu</button></p>
+      <button class="link tiny" id="btn-data">Souci de détection ? Copier les mesures</button>
     </div>
   </section>
   <script type="module" src="src/main.js"></script>

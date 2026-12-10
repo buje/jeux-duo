@@ -1,5 +1,5 @@
 // Scores gardés sur le téléphone et liens de défi. Les calculs sont purs, le stockage est à part.
-const KEY = 'necligne.scores';
+const KEY = 'necligne.scores.v2'; // v2 : règles avec chrono, les anciens scores ne sont pas comparables
 const NAME = 'necligne.nom';
 const MAX = 10;
 
