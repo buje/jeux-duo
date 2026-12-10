@@ -2,22 +2,24 @@
 import { createGame, blink, update, tap, doorsOpened } from './game.js';
 import { createDetector, step as detect, setFront, calibrate } from './blink.js';
 import { createRenderer } from './renderer.js';
-import { GAME } from './config.js';
+import { GAME, PLACE } from './config.js';
 import { ICONS } from './icons.js';
 import { play } from './audio.js';
 import * as tracker from './tracker.js';
+import { advise, startMotion, currentAngle, drawSide } from './placement.js';
 import { BUILD } from './version.js';
 import { unlock, isEnabled, setEnabled } from '../../shared/sound.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('cam');
 const BEST = 'necligne.best';
+const LEARNED = 'necligne.appris';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const r = createRenderer($('stage'));
 
 let game = createGame();
 let det = createDetector();
-let mode = 'menu'; // menu, loading, play, caught, over
+let mode = 'menu'; // menu, loading, place, play, caught, over
 let woke = []; // clignements du réveil, pour régler la détection
 let rest = null; // position de repos de la tête
 let sample = null;
@@ -31,6 +33,8 @@ const later = (s, f) => timers.push(setTimeout(f, s * 1000));
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 function best() { try { return +localStorage.getItem(BEST) || 0; } catch { return 0; } }
 function saveBest(n) { try { localStorage.setItem(BEST, n); } catch { /* sans conséquence */ } }
+let forceTraining = false;
+function learned() { try { return localStorage.getItem(LEARNED) === '1'; } catch { return false; } }
 const doors = (n) => `${n} porte${n > 1 ? 's' : ''}`;
 
 function say(text, hold = 0) {
@@ -39,17 +43,24 @@ function say(text, hold = 0) {
 }
 
 function drawCode() {
-  const on = mode === 'play' && game.state === 'play';
+  const on = mode === 'play' && (game.state === 'play' || game.state === 'train');
+  $('hud').classList.toggle('low', on);
   $('code').innerHTML = on
     ? game.code.map((s, i) => `<svg viewBox="0 0 256 256" class="${i < game.typed ? 'done' : i === game.typed ? 'now' : ''}"><path d="${ICONS[s].d}"/></svg>`).join('')
     : '';
-  $('locks').textContent = game.state === 'wake' ? '' : `Porte ${game.door}, verrou ${Math.min(game.lock + 1, GAME.locks)} sur ${GAME.locks}`;
+  $('locks').textContent = game.state === 'train' ? 'Entraînement, sans danger' : game.state === 'wake' ? '' : `Porte ${game.door}, verrou ${Math.min(game.lock + 1, GAME.locks)} sur ${GAME.locks}`;
 }
 
 function react(events) {
   for (const e of events) {
     const k = game.step / (GAME.steps - 1);
     switch (e.type) {
+      case 'trained':
+        try { localStorage.setItem(LEARNED, '1'); } catch { /* sans conséquence */ }
+        play('unlock');
+        drawCode();
+        askWake();
+        break;
       case 'wake':
         play('wake', e.n);
         if (e.n < GAME.wakeBlinks) say(`Encore ${GAME.wakeBlinks - e.n}`);
@@ -71,15 +82,19 @@ function react(events) {
         break;
       case 'right':
         play('right', e.typed);
+        if (game.state === 'train') say('Continue, toujours le symbole orange');
         drawCode();
         break;
       case 'wrong':
-        r.flash('wrong');
         play('wrong');
-        drawCode();
+        $('code').classList.remove('miss');
+        void $('code').offsetWidth; // relance l'animation
+        $('code').classList.add('miss');
+        say('Touche d\'abord le symbole orange', game.state === 'train' ? 0 : 1.6);
         break;
       case 'unlock':
         play('unlock');
+        if (e.lock < GAME.locks) say(`Verrou ${e.lock} ouvert, nouveau code`, 1.3);
         drawCode();
         break;
       case 'rest':
@@ -135,10 +150,17 @@ function caught(why) {
   });
 }
 
+function askWake() {
+  say(!sample?.face ? 'Je cherche ton visage…' : woke.length ? `Encore ${GAME.wakeBlinks - woke.length}` : `Maintenant, cligne ${GAME.wakeBlinks} fois pour la réveiller`);
+}
+
 function menu(message = '') {
   clearTimers();
+  video.classList.remove('show');
+  $('p-place').hidden = true;
   tracker.stop(video);
   mode = 'menu';
+  forceTraining = false;
   game = createGame();
   r.setStep(3);
   say('');
@@ -149,11 +171,12 @@ function menu(message = '') {
   $('p-menu').hidden = false;
   $('btn-play').disabled = false;
   $('btn-play').textContent = 'Jouer';
+  $('btn-rules').hidden = !learned();
   $('best').textContent = message || (best() ? `Record : ${doors(best())}` : '');
   head.x = head.y = head.z = 0;
 }
 
-async function start(button) {
+async function start(button, place = true) {
   unlock();
   clearTimers();
   mode = 'loading';
@@ -161,6 +184,8 @@ async function start(button) {
   button.disabled = true;
   button.textContent = 'Chargement…';
   try {
+    // iOS n'affiche qu'une demande d'autorisation à la fois : l'inclinaison puis la caméra.
+    await startMotion();
     await tracker.start(video);
   } catch (e) {
     button.disabled = false;
@@ -170,11 +195,36 @@ async function start(button) {
   button.disabled = false;
   button.textContent = label;
   if (document.hidden) return menu();
-  game = createGame();
+  sample = null;
+  if (!place) return begin();
+  mode = 'place';
+  $('p-menu').hidden = true;
+  $('p-over').hidden = true;
+  $('p-place').hidden = false;
+  $('btn-placed').disabled = true;
+  video.classList.add('show');
+}
+
+function showPlace() {
+  const a = currentAngle();
+  const tip = advise(sample?.face ? sample.head : null, a);
+  drawSide($('side'), a, tip.known);
+  $('place-angle').textContent = `Inclinaison idéale : ${PLACE.ideal[0]} à ${PLACE.ideal[1]}°` + (tip.known ? `. La tienne : ${Math.round(a)}°` : '');
+  if ($('place-text').textContent !== tip.text) $('place-text').textContent = tip.text;
+  $('place-text').classList.toggle('ok', tip.ok);
+  // Un conseil n'est jamais bloquant, il faut seulement que le visage soit visible.
+  $('btn-placed').disabled = !sample?.face;
+  $('btn-placed').textContent = tip.ok ? 'C\'est bon' : 'Continuer quand même';
+}
+
+function begin() {
+  video.classList.remove('show');
+  $('p-place').hidden = true;
+  game = createGame({ training: forceTraining || !learned() });
+  forceTraining = false;
   det = createDetector();
   woke = [];
   rest = null;
-  sample = null;
   heart = 0;
   mode = 'play';
   r.setStep(0);
@@ -182,18 +232,19 @@ async function start(button) {
   $('p-over').hidden = true;
   $('hud').hidden = false;
   $('shade').hidden = false;
-  say('Je cherche ton visage…');
+  if (game.state === 'train') say('Touche en bas le symbole orange');
+  else askWake();
   drawCode();
 }
 
 function onSample(s) {
-  const first = s.face && !sample?.face;
+  const changed = s.face !== sample?.face;
   sample = s;
+  if (game.state === 'train' && s.face) setFront(det, s.yaw);
   if (game.state === 'wake') {
     // Avant la partie, la position actuelle est la position de face.
     if (s.face) setFront(det, s.yaw);
-    if (first) say(woke.length ? `Encore ${GAME.wakeBlinks - woke.length}` : `Cligne ${GAME.wakeBlinks} fois pour la réveiller`);
-    if (!s.face) say('Je cherche ton visage…');
+    if (changed) askWake();
   }
   for (const e of detect(det, s)) {
     if (e.type !== 'blink') continue;
@@ -216,14 +267,16 @@ function frame(now) {
   const t = now / 1000;
   const dt = Math.min(0.1, t - last || 0.016);
   last = t;
-  if (mode === 'play') {
+  if (mode === 'play' || mode === 'place') {
     try {
       const s = tracker.read(video, now);
-      if (s) onSample(s);
+      if (s && mode === 'play') onSample(s);
+      else if (s) sample = s;
     } catch (e) {
       menu(`La détection s'est arrêtée : ${e.message}`);
     }
   }
+  if (mode === 'place') showPlace();
   if (mode === 'play') {
     react(update(game, dt, det.away || det.closed));
     if (sayT > 0 && (sayT -= dt) <= 0) say('');
@@ -243,15 +296,18 @@ function frame(now) {
 $('stage').addEventListener('pointerdown', (e) => {
   if (mode !== 'play') return;
   const b = $('stage').getBoundingClientRect();
-  const i = r.pick(e.clientX - b.left, e.clientY - b.top);
+  const i = r.pick(e.clientX - b.left, e.clientY - b.top, b.width, b.height);
   if (i < 0) return;
   const symbol = game.keys[i];
   const events = tap(game, i);
-  if (events[0]?.type === 'right') r.flash('right', symbol);
+  if (events[0]) r.flash(events[0].type, symbol);
   react(events);
 });
 $('btn-play').onclick = () => start($('btn-play'));
-$('btn-again').onclick = () => start($('btn-again'));
+$('btn-rules').onclick = () => { forceTraining = true; start($('btn-play')); };
+$('btn-placed').onclick = begin;
+$('btn-back').onclick = () => menu();
+$('btn-again').onclick = () => start($('btn-again'), false);
 $('btn-quit').onclick = () => menu();
 $('btn-menu').onclick = () => menu();
 const soundLabel = () => ($('btn-sound').textContent = isEnabled() ? 'Son activé' : 'Son coupé');
@@ -272,9 +328,10 @@ $('btn-save').onclick = () => $('photo').toBlob(async (blob) => {
 
 // La caméra ne reste jamais allumée en arrière-plan.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (mode === 'play' || mode === 'caught')) menu('Partie arrêtée, le jeu est passé en arrière-plan.');
+  if (document.hidden && (mode === 'play' || mode === 'place' || mode === 'caught')) menu('Partie arrêtée, le jeu est passé en arrière-plan.');
 });
 addEventListener('resize', r.resize);
+new ResizeObserver(() => r.resize()).observe($('stage'));
 
 $('build').textContent = 'Mis à jour le ' + BUILD;
 soundLabel();

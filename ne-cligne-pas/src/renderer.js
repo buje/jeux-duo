@@ -244,9 +244,10 @@ export function createRenderer(canvas) {
   const slot = (i) => ({ x: ((i % COLS) - (COLS - 1) / 2) * view.dx, z: view.cz + (Math.floor(i / COLS) - 0.5) * view.dz });
 
   // Touche sous un point de l'écran (pixels de la page), ou -1. Les touches sont dans le plan de l'écran.
-  function pick(px, py) {
-    const x = (px / view.w - 0.5) * view.W;
-    const z = (py / view.h - 0.5) * 2 * view.low;
+  // w et h : taille affichée au moment du toucher, qui peut changer avec les barres de Safari.
+  function pick(px, py, w = view.w, h = view.h) {
+    const x = (px / w - 0.5) * view.W;
+    const z = (py / h - 0.5) * 2 * view.low;
     for (let i = 0; i < keys.length; i++) {
       const s = slot(i);
       if (Math.abs(x - s.x) < view.dx / 2 && Math.abs(z - s.z) < view.dz / 2) return i;
@@ -295,7 +296,7 @@ export function createRenderer(canvas) {
     },
     flash(kind, i) {
       if (kind === 'right') { keys[i].glow = 1; keys[i].push = 1; }
-      if (kind === 'wrong') for (const k of keys) k.bad = 1;
+      if (kind === 'wrong') keys[i].bad = 1; // seulement la touche fautive
     },
     jolt(v) { shake = Math.max(shake, v); },
     // head : déplacement de la tête en cm depuis la position de repos. lights : 0 éteint, 1 allumé.
@@ -340,10 +341,16 @@ export function createRenderer(canvas) {
         k.glow *= Math.exp(-dt * 5);
         k.bad *= Math.exp(-dt * 4);
         k.push *= Math.exp(-dt * 12);
-        k.g.position.set(s.x, -0.16 * k.push, s.z);
-        const play = game.state === 'play' ? 1 : 0.28;
+        // Les touches glissent vers leur nouvelle place au lieu de sauter.
+        const go = k.placed ? ease(16) : 1;
+        k.placed = true;
+        k.g.position.set(k.g.position.x + (s.x - k.g.position.x) * go, -0.16 * k.push, k.g.position.z + (s.z - k.g.position.z) * go);
+        const play = game.state === 'play' || game.state === 'train' ? 1 : 0.28;
+        // Entraînement, ou erreur à la première porte : la bonne touche s'éclaire.
+        const help = symbol === game.code[game.typed] && (game.state === 'train' || game.hint > 0) ? 0.6 + 0.4 * Math.sin(t * 5) : 0;
+        k.help = (k.help || 0) + (help - (k.help || 0)) * ease(12);
         k.icon.material.color.setRGB((0.86 - 0.3 * k.glow + 0.14 * k.bad) * play, (0.84 + 0.16 * k.glow - 0.6 * k.bad) * play, (0.76 - 0.6 * k.bad) * play);
-        k.slab.material.emissive.setRGB(0.5 * k.bad, 0.42 * k.glow, 0.24 * k.glow);
+        k.slab.material.emissive.setRGB(0.5 * k.bad + 0.75 * k.help, 0.42 * k.glow + 0.34 * k.help, 0.24 * k.glow + 0.06 * k.help);
       });
 
       const jx = calm ? 0 : shake * 0.22 * Math.sin(t * 71);

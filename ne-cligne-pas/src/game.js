@@ -5,11 +5,17 @@ import { GAME } from './config.js';
 
 const SYMBOLS = 8;
 
-export function createGame({ cfg = GAME, rng = Math.random } = {}) {
-  return {
+export function createGame({ cfg = GAME, rng = Math.random, training = false } = {}) {
+  const g = {
     cfg, rng, state: 'wake', woken: 0, time: 0, step: 0, door: 1, lock: 0, code: [], typed: 0,
-    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0,
+    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0, busy: 0, hint: 0,
   };
+  // Entraînement : un code sans danger, avant le réveil.
+  if (training) {
+    g.state = 'train';
+    newLock(g);
+  }
+  return g;
 }
 
 function shuffle(a, rng) {
@@ -65,6 +71,8 @@ export function blink(g) {
 // unseen : le joueur a les yeux fermés ou regarde ailleurs.
 export function update(g, dt, unseen) {
   g.time += dt;
+  g.busy = Math.max(0, g.busy - dt);
+  g.hint = Math.max(0, g.hint - dt);
   if (g.state === 'rest') {
     g.rest -= dt;
     if (g.rest > 0) return [];
@@ -90,25 +98,34 @@ export function update(g, dt, unseen) {
 
 // index : position de la touche sur le clavier.
 export function tap(g, index) {
-  if (g.state !== 'play' || index < 0 || index >= g.keys.length) return [];
+  if ((g.state !== 'play' && g.state !== 'train') || g.busy > 0 || index < 0 || index >= g.keys.length) return [];
   if (g.keys[index] !== g.code[g.typed]) {
-    g.typed = 0;
+    // Le code reste où il en est : on attend toujours le même symbole.
     g.errors++;
+    if (g.door === 1) g.hint = 1.5;
     return [{ type: 'wrong', index }];
   }
   g.typed++;
+  g.hint = 0;
   const events = [{ type: 'right', index, typed: g.typed }];
   if (g.typed < g.code.length) {
     if (g.door >= g.cfg.shuffleFrom) {
       shuffle(g.keys, g.rng);
+      g.busy = g.cfg.slide;
       events.push({ type: 'shuffle' });
     }
+    return events;
+  }
+  if (g.state === 'train') {
+    g.state = 'wake';
+    events.push({ type: 'trained' });
     return events;
   }
   g.lock++;
   events.push({ type: 'unlock', lock: g.lock });
   if (g.lock < g.cfg.locks) {
     newLock(g);
+    g.busy = g.cfg.slide;
     events.push({ type: 'shuffle' });
     return events;
   }

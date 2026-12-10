@@ -1,17 +1,27 @@
 :root { --bone: #efe4cf; --lamp: #ffb45e; --bg: #030406; }
 body { color: var(--bone); }
 #cam { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+/* Pendant le placement, la caméra s'affiche en miroir dans la moitié du haut. */
+#cam.show { width: 100%; height: 50%; left: 0; top: 0; opacity: 1; object-fit: cover; transform: scaleX(-1); z-index: 1; background: #000; }
+#side { width: min(58%, 250px); flex: 0 1 auto; min-height: 60px; }
+#place-angle { font-size: 17px; font-variant-numeric: tabular-nums; }
+#place-text { min-height: 1.4em; }
+#place-text.ok { color: #80ffb8; }
 #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #shade { position: absolute; inset: 0 0 50% 0; pointer-events: none; background: radial-gradient(75% 85% at 50% 55%, transparent 55%, rgba(0, 0, 0, 0.7)); }
 #hud { position: absolute; inset: 0; pointer-events: none; }
-#code { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px 10px; border-radius: 14px; background: rgba(3, 4, 6, 0.72); }
+#code { align-items: center; position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px 10px; border-radius: 14px; background: rgba(3, 4, 6, 0.72); }
 #code:empty { display: none; }
 #code svg { width: clamp(30px, 8vmin, 48px); height: clamp(30px, 8vmin, 48px); padding: 5px; fill: var(--bone); opacity: 0.62; border-radius: 9px; }
-#code svg.now { opacity: 1; fill: #14100a; background: var(--lamp); }
+#code svg.now { width: clamp(52px, 13vmin, 80px); height: clamp(52px, 13vmin, 80px); opacity: 1; fill: #14100a; background: var(--lamp); }
 #code svg.done { opacity: 0.16; }
+#code.miss svg.now { animation: miss 0.4s; }
+@keyframes miss { 25% { transform: translateX(-9px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-5px); } }
 #locks { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); font-size: 14px; opacity: 0.75; font-variant-numeric: tabular-nums; }
 #btn-quit { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom)); pointer-events: auto; border: 0; background: none; color: var(--bone); opacity: 0.6; font-size: 14px; font-weight: 500; padding: 10px; }
 #say { position: absolute; left: 50%; top: 25%; transform: translate(-50%, -50%); width: min(88%, 460px); text-align: center; font-size: clamp(22px, 5.4vmin, 34px); font-weight: 700; line-height: 1.25; text-shadow: 0 2px 14px #000, 0 0 4px #000; }
+/* En jeu, les messages restent juste au-dessus du pli pour ne pas la cacher. */
+#hud.low #say { top: 44%; font-size: clamp(18px, 4.2vmin, 26px); }
 #say:empty { display: none; }
 
 /* Les panneaux occupent la moitié du bas, pour ne jamais couvrir le pli ni la Veilleuse. */

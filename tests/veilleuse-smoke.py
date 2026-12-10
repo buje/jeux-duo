@@ -12,7 +12,7 @@ errors = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--enable-unsafe-swiftshader"])
     # Petite fenêtre aux proportions du Duo : le rendu se fait sans carte graphique.
-    ctx = b.new_context(viewport={"width": 335, "height": 435}, has_touch=True)
+    ctx = b.new_context(viewport={"width": 400, "height": 520}, has_touch=True)
     ctx.add_init_script(CAMERA)
     pg = ctx.new_page(); pg.set_default_timeout(90000)
     pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -21,7 +21,21 @@ with sync_playwright() as p:
     J = pg.evaluate
     pg.goto(base + "ne-cligne-pas/")
     pg.click("#btn-play")
-    pg.wait_for_function("() => document.getElementById('say').textContent.startsWith('Cligne')")
+    # Placement : angle simulé, puis entraînement.
+    pg.wait_for_selector("#btn-placed:not([disabled])")
+    def lean(deg): J("""(d) => { const a = d * Math.PI / 180; for (let i = 0; i < 80; i++) dispatchEvent(Object.assign(new Event('devicemotion'),
+      { accelerationIncludingGravity: { x: 0, y: -9.8 * Math.cos(a), z: -9.8 * Math.sin(a) } })); }""", deg - 90); pg.wait_for_timeout(700)
+    lean(150); pg.screenshot(path=f"{OUT}/ncp-a.png"); assert "Referme" in pg.inner_text("#place-text") and "150" in pg.inner_text("#place-angle")
+    lean(112); pg.screenshot(path=f"{OUT}/ncp-b.png"); print(pg.inner_text("#place-text"), "|", pg.inner_text("#place-angle"))
+    pg.click("#btn-placed"); pg.wait_for_timeout(900); assert J("() => __ncp.game.state") == "train"
+    pg.screenshot(path=f"{OUT}/ncp-c.png")
+    def press(want):
+        pg.wait_for_function("() => __ncp.game.busy === 0")
+        k = J("(w) => { const g = __ncp.game; const i = g.keys.indexOf(g.code[g.typed]); return __ncp.r.keyAt(w ? i : (i + 1) % 8); }", want)
+        pg.touchscreen.tap(k["x"], k["y"]); pg.wait_for_timeout(60)
+    press(False); pg.wait_for_timeout(250); pg.screenshot(path=f"{OUT}/ncp-d.png")
+    for _ in range(3): press(True)
+    assert J("() => __ncp.game.state") == "wake", "entraînement"
     pg.wait_for_timeout(1500)
     fps = J("() => new Promise((r) => { let n = 0; const t = performance.now(); const f = () => (++n, performance.now() - t > 3000 ? r(n / 3) : requestAnimationFrame(f)); f(); })")
     print("images par seconde ici", round(fps, 1))
@@ -42,11 +56,8 @@ with sync_playwright() as p:
     hx = J("() => __ncp.head.x"); print("tête à droite de", round(hx, 1), "cm"); assert hx > 1
     J("() => { __cam.dx = 0 }"); pg.wait_for_timeout(700)
     # Une erreur puis une porte entière.
-    def press(want):
-        k = J("(w) => { const g = __ncp.game; const i = g.keys.indexOf(g.code[g.typed]); const b = __ncp.r.keyAt(w ? i : (i + 1) % 8); return b; }", want)
-        pg.touchscreen.tap(k["x"], k["y"]) if False else pg.mouse.click(k["x"], k["y"])
     press(True); assert J("() => __ncp.game.typed") == 1
-    press(False); assert J("() => __ncp.game.typed") == 0 and J("() => __ncp.game.errors") == 1
+    press(False); assert J("() => __ncp.game.typed") == 1 and J("() => __ncp.game.errors") == 2
     for _ in range(40):
         if J("() => __ncp.game.state") != "play": break
         press(True)

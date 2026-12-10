@@ -21,7 +21,11 @@ export const PROTOCOL = {
   turnTime: 2.2,
 };
 
+// Placement du téléphone. Angles en degrés, distances en cm, high/low/side en proportion de la distance.
+export const PLACE = { ideal: [100, 125], slack: 6, flat: 168, high: 0.34, low: -0.34, side: 0.4, near: 22, far: 70 };
+
 export const GAME = {
+  slide: 0.32, // temps pendant lequel les touches glissent et ne répondent pas
   steps: 8, // positions de la Veilleuse, la dernière est la prise
   wakeBlinks: 3, // clignements pour lancer la partie, qui servent aussi à régler la détection
   locks: 3, // verrous par porte

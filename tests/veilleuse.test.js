@@ -12,7 +12,7 @@ function started() {
   update(g, 1, false);
   return g;
 }
-const solve = (g) => { const n = g.code.length; let ev = []; for (let i = 0; i < n; i++) ev = tap(g, g.keys.indexOf(g.code[g.typed])); return ev; };
+const solve = (g) => { const n = g.code.length; let ev = []; for (let i = 0; i < n; i++) { update(g, 0.4, false); ev = tap(g, g.keys.indexOf(g.code[g.typed])); } return ev; };
 
 test('trois clignements lancent la partie sans faire avancer la Veilleuse', () => {
   const g = started();
@@ -36,12 +36,29 @@ test('regarder ailleurs la fait avancer en continu', () => {
   for (let i = 0; i < 60 * 1.5; i++) update(g, 1 / 60, true);
   assert.equal(g.step, 3);
 });
-test('une erreur remet le code au début', () => {
+test('une erreur ne fait pas perdre les symboles déjà trouvés', () => {
   const g = started();
   tap(g, g.keys.indexOf(g.code[0]));
   assert.equal(g.typed, 1);
   assert.equal(tap(g, (g.keys.indexOf(g.code[1]) + 1) % 8)[0].type, 'wrong');
-  assert.equal(g.typed, 0);
+  assert.equal(g.typed, 1);
+  assert.ok(g.hint > 0);
+  assert.equal(tap(g, g.keys.indexOf(g.code[1]))[0].type, 'right');
+});
+test('les touches ne répondent pas pendant qu\'elles glissent', () => {
+  const g = started();
+  solve(g);
+  assert.deepEqual(tap(g, (g.keys.indexOf(g.code[0]) + 1) % 8), []);
+  update(g, 0.4, false);
+  assert.equal(tap(g, g.keys.indexOf(g.code[0]))[0].type, 'right');
+});
+test('entraînement sans danger, puis réveil', () => {
+  const g = createGame({ rng: seeded(), training: true });
+  assert.deepEqual(blink(g), []);
+  update(g, 5, true);
+  assert.equal(g.step, 0);
+  assert.equal(solve(g).at(-1).type, 'trained');
+  assert.equal(g.state, 'wake');
 });
 test('trois verrous ouvrent la porte, le repos est sans danger et elle recule', () => {
   const g = started();
