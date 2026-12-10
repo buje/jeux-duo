@@ -79,3 +79,11 @@ a.back { color: var(--bone); padding: 8px; }
   #p-over .go { margin: 8px 0 0; }
   #over-score { font-size: 30px !important; }
 }
+
+/* Progression : une porte par niveau, le long du bord gauche de la moitié du haut. */
+#doors { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 25%; transform: translateY(-50%); display: flex; flex-direction: column-reverse; gap: 3px; }
+#doors svg { width: clamp(20px, 4.4vmin, 32px); height: clamp(20px, 4.4vmin, 32px); fill: var(--bone); opacity: 0.35; filter: drop-shadow(0 0 2px #000); }
+#doors svg.now { fill: var(--lamp); opacity: 1; }
+#doors svg.open { fill: #80ffb8; opacity: 0.75; }
+#hud.party #doors { display: none; }
+@media (max-width: 559px) { #locks { font-size: 12px; } #score { left: 64%; } }

@@ -408,6 +408,7 @@ export function createRenderer(canvas) {
       if (kind === 'right') { keys[i].glow = 1; keys[i].push = 1; }
       if (kind === 'wrong') keys[i].bad = 1; // seulement la touche fautive
     },
+    blackout() { dark = 1; },
     jolt(v) { shake = Math.max(shake, v); },
     // head : déplacement de la tête en cm depuis la position de repos. lights : 0 éteint, 1 allumé.
     draw(game, t, dt, head, lights, calm, party = null) {

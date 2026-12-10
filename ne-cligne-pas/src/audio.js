@@ -143,6 +143,10 @@ export function play(name, k = 0) {
       noise({ freq: 420, q: 0.8, dur: 0.28, gain: 0.9, pan: Math.random() * 1.6 - 0.8 });
       tone({ freq: 95, to: 45, dur: 0.35, type: 'triangle', gain: 0.6 });
       return;
+    case 'drift':
+      noise({ freq: 520, q: 2, dur: 0.16, gain: 0.35 });
+      noise({ freq: 380, q: 2, dur: 0.14, gain: 0.3, delay: 0.13 });
+      return;
     case 'door':
       noise({ freq: 700, q: 4, dur: 0.2, gain: 0.6 });
       tone({ freq: 110, to: 70, dur: 0.6, type: 'triangle', gain: 0.4 });

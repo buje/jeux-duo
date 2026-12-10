@@ -5,7 +5,7 @@ import * as scores from './scores.js';
 import { createDetector, step as detect, setFront, calibrate } from './blink.js';
 import { createRenderer } from './renderer.js';
 import { GAME, PLACE } from './config.js';
-import { ICONS } from './icons.js';
+import { ICONS, DOOR } from './icons.js';
 import { play, ambience, music } from './audio.js';
 import * as tracker from './tracker.js';
 import { advise, startMotion, currentAngle, drawSide } from './placement.js';
@@ -53,7 +53,12 @@ function drawCode() {
   $('code').innerHTML = on
     ? game.code.map((s, i) => `<svg viewBox="0 0 256 256" class="${i < game.typed ? 'done' : i === game.typed ? 'now' : ''}"><path d="${ICONS[s].d}"/></svg>`).join('')
     : '';
-  $('locks').textContent = game.state === 'train' ? 'Entraînement, sans danger' : game.state === 'wake' ? '' : `Porte ${game.door}, verrou ${Math.min(game.lock + 1, doorOf(game).locks)} sur ${doorOf(game).locks}`;
+  $('locks').textContent = game.state === 'train' ? 'Entraînement, sans danger' : game.state === 'wake' ? '' : `Porte ${game.door} sur ${GAME.doors.length}, verrou ${Math.min(game.lock + 1, doorOf(game).locks)} sur ${doorOf(game).locks}`;
+  const going = game.state === 'play' || game.state === 'rest';
+  $('doors').innerHTML = going
+    ? GAME.doors.map((_, i) => `<svg viewBox="0 0 256 256" class="${i < game.opened ? 'open' : i === game.opened ? 'now' : ''}"><path d="${i < game.opened ? DOOR.open : DOOR.shut}"/></svg>`).join('')
+    : '';
+  $('doors').setAttribute('aria-label', `${plural(game.opened)} sur ${GAME.doors.length}`);
   $('score').textContent = game.state === 'train' || game.state === 'wake' ? '' : scores.format(game.score);
   $('code').classList.toggle('long', game.code.length > 5);
 }
@@ -74,7 +79,7 @@ function react(events) {
         break;
       case 'start':
         if (woke.length) calibrate(det, woke);
-        say('Elle est réveillée. Ne cligne plus.', 2.2);
+        say(`${GAME.doors.length} portes à ouvrir. Ne cligne plus.`, 2.6);
         drawCode();
         break;
       case 'step':
@@ -83,6 +88,8 @@ function react(events) {
         play('step', k);
         heart = 0.5;
         if (e.why === 'unseen') say('Regarde-la !', 1);
+        // Sur une erreur, on la regarde : la lumière cligne à la place du joueur.
+        if (e.why === 'wrong') r.blackout();
         break;
       case 'caught':
         caught(e.why);
@@ -97,7 +104,7 @@ function react(events) {
         $('code').classList.remove('miss');
         void $('code').offsetWidth; // relance l'animation
         $('code').classList.add('miss');
-        say('Touche d\'abord le symbole orange', game.state === 'train' ? 0 : 1.6);
+        say(e.punish ? 'Erreur. Elle avance.' : 'Touche d\'abord le symbole orange', game.state === 'train' ? 0 : 1.6);
         break;
       case 'unlock':
         play('unlock');
@@ -116,8 +123,11 @@ function react(events) {
           play('door');
           r.setStep(e.step);
           say(`Porte ${e.door} sur ${GAME.doors.length}. Pas de repos.`, 1.6);
-        } else say(doorOf(game).rest ? 'Ne cligne plus.' : 'Plus de repos maintenant. Ne cligne plus.', 1.8);
+        } else say(doorOf(game).rest ? 'Ne cligne plus.' : 'Plus de repos. Les touches bougent et chaque erreur la fait avancer.', doorOf(game).rest ? 1.8 : 4);
         drawCode();
+        break;
+      case 'drift':
+        play('drift');
         break;
       case 'won':
         startParty();
@@ -141,7 +151,7 @@ function caught(why) {
   $('shot').hidden = true;
   // La photo part un peu après le sursaut, le temps que la tête réagisse.
   later(0.5, snap);
-  later(1.7, () => finish(why === 'blink' ? `Pris à la porte ${game.door}, au clignement numéro ${game.blinks}.` : `Pris à la porte ${game.door}, les yeux ailleurs.`));
+  later(1.7, () => finish(why === 'blink' ? `Pris à la porte ${game.door}, au clignement numéro ${game.blinks}.` : why === 'wrong' ? `Pris à la porte ${game.door}, sur une erreur de symbole.` : `Pris à la porte ${game.door}, les yeux ailleurs.`));
 }
 
 function snap() {

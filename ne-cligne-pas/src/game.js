@@ -8,7 +8,7 @@ const SYMBOLS = 8;
 export function createGame({ cfg = GAME, rng = Math.random, training = false } = {}) {
   const g = {
     cfg, rng, state: 'wake', woken: 0, time: 0, step: 0, door: 1, lock: 0, code: [], typed: 0,
-    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0, busy: 0, hint: 0, opened: 0, score: 0, lockTime: 0,
+    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0, busy: 0, hint: 0, opened: 0, score: 0, lockTime: 0, driftIn: Infinity, grace: 0,
   };
   // Entraînement : un code sans danger, avant le réveil.
   if (training) {
@@ -42,12 +42,35 @@ function newLock(g) {
   shuffle(g.keys, g.rng);
 }
 
+const planDrift = (g) => (doorOf(g).drift ? between(g, doorOf(g).drift) : Infinity);
+
+// Déplacement spontané : quelques échanges, ou tout le clavier. Au moins deux touches changent toujours de place.
+function drift(g) {
+  const before = g.keys.join();
+  const { swaps } = doorOf(g);
+  if (swaps) {
+    const order = shuffle([...g.keys.keys()], g.rng);
+    for (let n = 0; n < swaps; n++) {
+      const [a, b] = [order[n * 2], order[n * 2 + 1]];
+      [g.keys[a], g.keys[b]] = [g.keys[b], g.keys[a]];
+    }
+  } else {
+    do shuffle(g.keys, g.rng);
+    while (g.keys.join() === before);
+  }
+  g.busy = g.cfg.slide;
+  g.grace = g.cfg.slide + g.cfg.grace;
+  g.driftIn = planDrift(g);
+  return { type: 'drift' };
+}
+
 function openDoor(g) {
   g.state = 'play';
   g.lock = 0;
   g.hidden = 0;
   g.startleIn = doorOf(g).startle ? between(g, g.cfg.startleGap) : Infinity;
   newLock(g);
+  g.driftIn = planDrift(g);
 }
 
 function advance(g, why) {
@@ -76,6 +99,7 @@ export function update(g, dt, unseen) {
   g.time += dt;
   g.busy = Math.max(0, g.busy - dt);
   g.hint = Math.max(0, g.hint - dt);
+  g.grace = Math.max(0, g.grace - dt);
   if (g.state === 'rest') {
     g.rest -= dt;
     if (g.rest > 0) return [];
@@ -91,6 +115,8 @@ export function update(g, dt, unseen) {
     g.startleIn = between(g, g.cfg.startleGap);
     events.push({ type: 'startle' });
   }
+  g.driftIn -= dt;
+  if (g.driftIn <= 0) events.push(drift(g));
   if (!unseen) g.hidden = 0;
   else {
     if (g.hidden === 0) events.push(...advance(g, 'unseen'));
@@ -107,7 +133,8 @@ export function tap(g, index) {
     // Le code reste où il en est : on attend toujours le même symbole.
     g.errors++;
     if (g.door === 1) g.hint = 1.5;
-    return [{ type: 'wrong', index }];
+    const punish = g.state === 'play' && doorOf(g).punish && g.grace === 0;
+    return [{ type: 'wrong', index, punish }, ...(punish ? advance(g, 'wrong') : [])];
   }
   g.typed++;
   const pt = g.cfg.points;

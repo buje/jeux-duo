@@ -68,6 +68,11 @@ with sync_playwright() as p:
     assert J("() => __ncp.game.state") == "rest"
     pg.wait_for_timeout(1500); pg.screenshot(path=f"{OUT}/ncp-2.png")
     pg.wait_for_function("() => __ncp.game.door === 2")
+    # Règles dures de la porte 4 : erreur punie et touches qui bougent seules.
+    assert J("() => document.querySelectorAll('#doors svg').length") == 8 and "sur 8" in pg.inner_text("#locks")
+    J("() => { const g = __ncp.game; g.door = 4; g.driftIn = 999; g.step = 2; }"); press(False); pg.wait_for_timeout(300)
+    assert J("() => __ncp.game.step") == 3 and "Elle avance" in pg.inner_text("#say"), pg.inner_text("#say")
+    k0 = J("() => __ncp.game.keys.join()"); J("() => { __ncp.game.driftIn = 0.01 }"); pg.wait_for_timeout(700); assert J("() => __ncp.game.keys.join()") != k0
     # Regarder ailleurs jusqu'à la prise, puis l'écran de fin avec la photo.
     J("() => { __cam.face = false; setInterval(() => { if (__ncp.mode === 'caught') __cam.face = true; }, 30); }")
     pg.wait_for_selector("#p-over:not([hidden])")

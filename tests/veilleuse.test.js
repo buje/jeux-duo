@@ -13,7 +13,7 @@ function started() {
   update(g, 1, false);
   return g;
 }
-const solve = (g) => { const n = g.code.length; let ev = []; for (let i = 0; i < n; i++) { update(g, 0.4, false); ev = tap(g, g.keys.indexOf(g.code[g.typed])); } return ev; };
+const solve = (g) => { const n = g.code.length; let ev = []; for (let i = 0; i < n; i++) do { update(g, 0.4, false); ev = tap(g, g.keys.indexOf(g.code[g.typed])); } while (!ev.length); /* une touche qui glisse ne répond pas */ return ev; };
 
 test('trois clignements lancent la partie sans faire avancer la Veilleuse', () => {
   const g = started();
@@ -121,4 +121,52 @@ test('classement et liens de défi', () => {
   assert.deepEqual(readChallenge(new URL(url).search), { score: 4230, name: 'Édouard & co' });
   for (const bad of ['', '?defi=abc', '?defi=-4', '?defi=1.5', '?defi=99999999']) assert.equal(readChallenge(bad), null);
   assert.equal(format(1234567), '1\u202f234\u202f567');
+});
+
+const atDoor = (n) => { const g = started(); while (g.door < n) { openDoor(g); if (g.state === 'rest') update(g, 5, false); } update(g, 1, false); g.step = 0; return g; };
+const wrongKey = (g) => (g.keys.indexOf(g.code[g.typed]) + 1) % 8;
+test('portes 1 à 3 : une erreur ne coûte rien et les touches ne bougent pas seules', () => {
+  for (const n of [1, 2, 3]) {
+    const g = atDoor(n);
+    const before = g.keys.join();
+    for (let i = 0; i < 30 * 30; i++) update(g, 1 / 30, false);
+    tap(g, wrongKey(g));
+    assert.equal(g.step, 0);
+    assert.equal(g.keys.join(), before);
+  }
+});
+test('à partir de la porte 4, une erreur fait avancer la Veilleuse, jusqu\'à la prise', () => {
+  const g = atDoor(4);
+  g.driftIn = Infinity;
+  const ev = tap(g, wrongKey(g));
+  assert.deepEqual(ev.map((e) => e.type), ['wrong', 'step']);
+  assert.equal(g.step, 1);
+  g.step = GAME.steps - 1;
+  update(g, 1, false);
+  assert.deepEqual(tap(g, wrongKey(g)).at(-1), { type: 'caught', why: 'wrong' });
+});
+test('à partir de la porte 4, les touches changent de place sans qu\'on y touche', () => {
+  for (let n = 4; n <= 8; n++) {
+    const g = atDoor(n);
+    let moves = 0;
+    let keys = g.keys.join();
+    for (let i = 0; i < 30 * 30; i++) {
+      for (const e of update(g, 1 / 30, false)) if (e.type === 'drift') { moves++; assert.notEqual(g.keys.join(), keys); keys = g.keys.join(); }
+    }
+    const [a, b] = GAME.doors[n - 1].drift;
+    assert.ok(moves >= Math.floor(30 / b) - 1 && moves <= Math.ceil(30 / a), `porte ${n} : ${moves}`);
+    assert.equal(g.step, 0);
+    assert.deepEqual([...g.keys].sort(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  }
+});
+test('juste après un déplacement, un doigt déjà parti n\'est pas puni', () => {
+  const g = atDoor(4);
+  g.driftIn = 0.01;
+  update(g, 0.02, false);
+  assert.deepEqual(tap(g, wrongKey(g)), []);
+  update(g, GAME.slide + 0.05, false);
+  assert.deepEqual(tap(g, wrongKey(g)).map((e) => e.type), ['wrong']);
+  update(g, GAME.grace, false);
+  g.driftIn = Infinity;
+  assert.equal(tap(g, wrongKey(g))[1].type, 'step');
 });
