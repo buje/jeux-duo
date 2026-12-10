@@ -5,6 +5,7 @@ Deux jeux web pensés pour l'iPhone Duo (écran pliable). Projet de Thomas (GitH
 - En ligne : https://buje.github.io/air-hockey-duo/ (GitHub Pages, branche `main`, racine). La racine est une page d'accueil qui liste les jeux.
 - `air-hockey/` : air hockey, téléphone ouvert à plat, le pli est le filet. https://buje.github.io/air-hockey-duo/air-hockey/
 - `flipper/` : flipper, téléphone plié comme un ordinateur portable. https://buje.github.io/air-hockey-duo/flipper/
+- `ne-cligne-pas/` : troisième jeu en préparation, piloté par les yeux (caméra avant). Pour l'instant seule la page de test existe, hors page d'accueil : https://buje.github.io/air-hockey-duo/ne-cligne-pas/test.html
 - `shared/` : ce que les jeux ont en commun (`sound.js` moteur audio, `ui.css` panneaux et boutons).
 - `tests/` : tests des deux jeux.
 - Conception du air hockey : `docs/superpowers/specs/2026-11-16-air-hockey-duo-design.md`
@@ -28,6 +29,7 @@ Deux jeux web pensés pour l'iPhone Duo (écran pliable). Projet de Thomas (GitH
 
 ## À savoir
 
+- Ne cligne pas : une créature avance quand le joueur cligne ou détourne la tête, pendant qu'il joue avec les doigts sur la moitié du bas. La page de test mesure si c'est fiable sur le Duo avant de faire le jeu. `blink.js` et `report.js` sont purs. MediaPipe 0.10.14 (Apache 2.0) est chargé depuis jsDelivr et le modèle depuis Google, seulement pour ce jeu. L'analyse est locale. Test : `python3 tests/yeux-smoke.py`. Le code de willrigby/duholo n'a pas de licence : ne rien en copier.
 - Flipper : le plateau fait 1 de large et H de haut, le pli est à mi-hauteur. Quand le téléphone est plié, la moitié du haut (debout) a une gravité forte et celle du bas (posée) une pente douce (`gWall`, `gFlat`). La posture vient de l'API Device Posture de Safari, qui n'existe que derrière des feature flags (Réglages > Apps > Safari > Avancé > Feature Flags). `decide()` dans `flipper/src/view.js` choisit entre jouer et demander de plier. Sans l'API, un écran de type Duo ouvert tenu en hauteur est supposé plié. Rendu en Canvas 2D, plateau fixe dessiné une fois dans une image de fond.
 - Prochaine étape envisagée pour le flipper : une app native où l'angle de la charnière règle la pente du plateau (impossible en web).
 - Air hockey à distance : `air-hockey/src/netgame.js` (protocole, pur) et `air-hockey/src/net.js` (transport PeerJS). Chaque téléphone se voit joueur 0 et tout est retourné à l'arrivée. Le palet est calculé par le téléphone du camp où il se trouve, qui passe la main au filet (message `h`). Seul celui qui a la main compte les buts. Le canal doit rester fiable et ordonné. La mise en relation passe par le service public gratuit de PeerJS (choix de Thomas, qui ne veut rien héberger) : aucune garantie de disponibilité.

@@ -1,0 +1,28 @@
+#cam { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+#top, #bottom { position: absolute; left: 0; right: 0; height: 50%; }
+#top { top: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #070a16; transition: background 0.12s; }
+#top.flash { background: #1d5c48; }
+#eye { width: min(64%, 420px); max-height: 66%; }
+#live { min-height: 1.4em; font-size: 15px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+#bottom { bottom: 0; border-top: 1px solid rgba(128, 255, 184, 0.35); }
+.pane {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px;
+  padding: 14px max(22px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  text-align: center; line-height: 1.4; overflow-y: auto; touch-action: pan-y;
+}
+.pane > p { max-width: 480px; }
+.pane .row { width: min(100%, 460px); }
+.pane .row button { font-size: 18px; min-height: 52px; }
+.order { font-size: clamp(24px, 6vmin, 38px); font-weight: 800; line-height: 1.2; }
+button:disabled { opacity: 0.35; box-shadow: none; }
+#bar { width: min(80%, 360px); height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#bar i { display: block; height: 100%; width: 100%; background: var(--net); transform-origin: left; transform: scaleX(0); }
+#p-step.low { justify-content: flex-start; pointer-events: none; }
+#p-step.low .order { font-size: 19px; }
+#target { position: absolute; width: 68px; height: 68px; margin: -34px 0 0 -34px; padding: 0; border-radius: 50%; border: 4px solid var(--net); background: rgba(128, 255, 184, 0.25); }
+#end-lines { list-style: none; margin: 0; padding: 0; width: min(100%, 400px); }
+#end-lines li { display: flex; gap: 10px; padding: 5px 0; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-size: 15px; }
+#end-lines b { margin-left: auto; font-variant-numeric: tabular-nums; }
+#end-lines em { width: 62px; text-align: right; font-style: normal; font-weight: 700; }
+.n2 em { color: var(--net); } .n1 em { color: #ffd166; } .n0 em { color: #ff7aae; }
+#raw { width: min(100%, 400px); height: 70px; flex: none; font-size: 16px; -webkit-user-select: text; user-select: text; color: #eaf2ff; background: #0b1022; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; }
