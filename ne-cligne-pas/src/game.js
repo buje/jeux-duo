@@ -1,6 +1,6 @@
 // Règles de « Ne cligne pas ». Pur : ni DOM, ni caméra, ni rendu.
-// La Veilleuse ne bouge que quand le joueur ne la voit pas. Chaque porte a trois verrous à ouvrir
-// en recopiant un code. Entre deux portes, un repos permet de cligner.
+// La Veilleuse ne bouge que quand le joueur ne la voit pas. Chaque porte a des verrous à ouvrir en recopiant
+// un code. Les premières portes donnent un repos où cligner est permis, les suivantes s'enchaînent.
 import { GAME } from './config.js';
 
 const SYMBOLS = 8;
@@ -8,7 +8,7 @@ const SYMBOLS = 8;
 export function createGame({ cfg = GAME, rng = Math.random, training = false } = {}) {
   const g = {
     cfg, rng, state: 'wake', woken: 0, time: 0, step: 0, door: 1, lock: 0, code: [], typed: 0,
-    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0, busy: 0, hint: 0,
+    keys: shuffle([...Array(SYMBOLS).keys()], rng), rest: 0, lastStep: -9, hidden: 0, startleIn: Infinity, blinks: 0, errors: 0, busy: 0, hint: 0, opened: 0, score: 0, lockTime: 0,
   };
   // Entraînement : un code sans danger, avant le réveil.
   if (training) {
@@ -28,8 +28,11 @@ function shuffle(a, rng) {
 
 const between = (g, [a, b]) => a + g.rng() * (b - a);
 
+export const doorOf = (g) => g.cfg.doors[g.door - 1];
+
 function newLock(g) {
-  const n = g.cfg.codeLength[Math.min(g.door, g.cfg.codeLength.length) - 1];
+  const n = doorOf(g).len;
+  g.lockTime = 0;
   g.code = [];
   while (g.code.length < n) {
     const s = Math.floor(g.rng() * SYMBOLS);
@@ -43,7 +46,7 @@ function openDoor(g) {
   g.state = 'play';
   g.lock = 0;
   g.hidden = 0;
-  g.startleIn = g.door >= g.cfg.startleFrom ? between(g, g.cfg.startleGap) : Infinity;
+  g.startleIn = doorOf(g).startle ? between(g, g.cfg.startleGap) : Infinity;
   newLock(g);
 }
 
@@ -83,6 +86,7 @@ export function update(g, dt, unseen) {
   if (g.state !== 'play') return [];
   const events = [];
   g.startleIn -= dt;
+  g.lockTime += dt;
   if (g.startleIn <= 0) {
     g.startleIn = between(g, g.cfg.startleGap);
     events.push({ type: 'startle' });
@@ -106,10 +110,12 @@ export function tap(g, index) {
     return [{ type: 'wrong', index }];
   }
   g.typed++;
+  const pt = g.cfg.points;
+  if (g.state === 'play') g.score += pt.symbol * g.door;
   g.hint = 0;
   const events = [{ type: 'right', index, typed: g.typed }];
   if (g.typed < g.code.length) {
-    if (g.door >= g.cfg.shuffleFrom) {
+    if (doorOf(g).shuffle && g.state === 'play') {
       shuffle(g.keys, g.rng);
       g.busy = g.cfg.slide;
       events.push({ type: 'shuffle' });
@@ -122,18 +128,39 @@ export function tap(g, index) {
     return events;
   }
   g.lock++;
+  // Prime de vitesse : le temps gagné sur l'allure de référence.
+  const saved = Math.max(0, g.code.length * pt.pace - g.lockTime);
+  g.score += Math.round(pt.lock + saved * pt.speed) * g.door;
   events.push({ type: 'unlock', lock: g.lock });
-  if (g.lock < g.cfg.locks) {
+  if (g.lock < doorOf(g).locks) {
     newLock(g);
     g.busy = g.cfg.slide;
     events.push({ type: 'shuffle' });
     return events;
   }
-  g.state = 'rest';
-  g.rest = g.cfg.rest;
-  g.step = Math.max(0, g.step - g.cfg.retreat);
-  events.push({ type: 'rest', step: g.step });
+  g.opened++;
+  g.score += pt.door * g.door;
+  if (g.door === g.cfg.doors.length) {
+    g.score += pt.win + pt.spare * (g.cfg.steps - 1 - g.step);
+    g.state = 'won';
+    events.push({ type: 'won' });
+    return events;
+  }
+  const { rest, retreat } = doorOf(g);
+  g.step = Math.max(0, g.step - retreat);
+  if (rest > 0) {
+    g.state = 'rest';
+    g.rest = rest;
+    events.push({ type: 'rest', step: g.step });
+    return events;
+  }
+  // Pas de repos : la porte suivante s'enchaîne, les yeux toujours ouverts.
+  g.door++;
+  openDoor(g);
+  g.busy = g.cfg.slide;
+  events.push({ type: 'door', door: g.door, chained: true, step: g.step });
   return events;
 }
 
-export const doorsOpened = (g) => g.door - 1 + (g.state === 'rest' ? 1 : 0);
+const RANKS = ['Paupières de plomb', 'Somnolent', 'Petit veilleur', 'Garde de nuit', 'Noctambule', 'Insomniaque', 'Regard de pierre', 'Presque une statue', 'Sans paupières'];
+export const rankOf = (opened) => RANKS[Math.min(opened, RANKS.length - 1)];

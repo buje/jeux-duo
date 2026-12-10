@@ -2,8 +2,9 @@
 // La moitié du bas est le sol devant le pli, avec les touches exactement à la surface de l'écran.
 // Lit l'état du jeu et ne le modifie jamais. Unités : centimètres environ.
 import * as T from '../vendor/three.min.js';
-import { createFigure } from './figure.js';
+import { createFigure, surface } from './figure.js';
 import { ICONS } from './icons.js';
+import { SPRITES } from './sprites.js';
 
 const LENGTH = 92;
 const HALF = 6.3; // demi-largeur du couloir
@@ -164,7 +165,6 @@ export function createRenderer(canvas) {
   const fig = createFigure();
   fig.lamp.shadow.autoUpdate = false;
   scene.add(fig.root, fig.hands);
-  const reach = [0, 0]; // avancée de chaque main, de 0 (cachée) à 1,25
 
   const motes = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: 0xbfd0e8, size: 0.06, transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending }));
   {
@@ -199,6 +199,113 @@ export function createRenderer(canvas) {
     scene.add(g);
     return { g, slab, icon, ghost, glow: 0, bad: 0, push: 0 };
   });
+
+  // Fin cachée : un dodo par pose, et la Veilleuse en invitée. Construit seulement quand on gagne.
+  const DODO = ['dodo-surpris', 'dodo-danse', 'dodo-dort'];
+  // Une entrée par pose de party.js : image, hauteur, miroir.
+  const MOVES = [['dodo-surpris', 5.6], ['dodo-danse', 5.8], ['dodo-danse', 5.8, true], ['dodo-dort', 4.9]];
+  let fete = null;
+  let confetti = null;
+  async function loadParty() {
+    if (fete) return;
+    await Promise.all(DODO.map(fig.load));
+    const g = new T.Group();
+    const irisMap = canvasTexture(64, 64, (c) => {
+      for (const [r, f] of [[31, '#5b4a35'], [27, '#8a7550'], [17, '#0b0906']]) {
+        c.fillStyle = f;
+        c.beginPath();
+        c.arc(32, 32, r, 0, 7);
+        c.fill();
+      }
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.arc(40, 23, 5.5, 0, 7);
+      c.fill();
+    });
+    const sprite = (name, h, flip) => {
+      const { geo, w } = surface(name, h, flip);
+      const m = new T.Mesh(geo, new T.MeshStandardMaterial({ map: fig.maps[name], emissiveMap: fig.maps[name], emissive: new T.Color(0.1, 0.1, 0.1), roughness: 0.9, transparent: true, alphaTest: 0.03 }));
+      m.visible = false;
+      g.add(m);
+      // Iris à part : il suit la tête du joueur.
+      const S = SPRITES[name];
+      m.userData.iris = (S.eyes || []).map(([x, y]) => {
+        const size = S.iris * h * 2;
+        const i = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshBasicMaterial({ map: irisMap, transparent: true, depthWrite: false }));
+        i.userData.home = [(x - 0.5) * w * (flip ? -1 : 1), (1 - y) * h, size];
+        i.renderOrder = 2;
+        m.add(i);
+        return i;
+      });
+      return m;
+    };
+    const birds = MOVES.map((a) => sprite(...a));
+    const guest = ['loin', 'tordue'].map((n) => sprite(n, 7.2));
+    const N = 260;
+    const r = rand(21);
+    const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+    const c = new T.Color();
+    for (let i = 0; i < N; i++) {
+      pos.set([(r() - 0.5) * 12, r() * 10, -r() * 12 + 1], i * 3);
+      c.set([0xff5d8f, 0xffd166, 0x5ee6a8, 0x5cc8ff, 0xb48cff][i % 5]);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    confetti = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ size: 0.17, vertexColors: true, transparent: true, depthWrite: false }));
+    confetti.geometry.setAttribute('position', new T.BufferAttribute(pos, 3));
+    confetti.geometry.setAttribute('color', new T.BufferAttribute(col, 3));
+    confetti.frustumCulled = false;
+    g.add(confetti);
+    g.visible = false;
+    scene.add(g);
+    fete = { g, birds, guest };
+  }
+
+  // Décor, danse et lumières de la fin cachée.
+  function drawParty(p, t, dt, on, calm) {
+    const dance = p.phase === 'dance';
+    const sleepy = p.phase === 'asleep' || p.phase === 'end';
+    const hop = calm ? 0 : Math.max(0, Math.sin(Math.min(1, p.sinceBlink / 0.32) * Math.PI));
+    const sway = dance && !calm ? Math.sin(p.beat * Math.PI) : 0;
+    fete.birds.forEach((b, i) => {
+      b.visible = on > 0.15 && i === p.pose;
+      b.position.set(eye.x * 0.25, hop * 0.9, -2.4);
+      b.rotation.z = 0.07 * sway;
+      const squash = sleepy ? 1 + 0.02 * Math.sin(t * 1.9) : 1 + 0.06 * hop - (dance ? 0.025 * Math.abs(sway) : 0);
+      b.scale.set(2 - squash, squash, 1);
+      for (const iris of b.userData.iris) {
+        const [x, y, size] = iris.userData.home;
+        iris.position.set(x + Math.max(-1, Math.min(1, eye.x / 2.2)) * size * 0.3, y + Math.max(-1, Math.min(1, eye.y / 1.4)) * size * 0.22, 0.62);
+      }
+    });
+    const invited = p.blinks >= p.cfg.guest;
+    fete.guest.forEach((b, i) => {
+      b.visible = on > 0.15 && invited && i === (dance ? Math.floor(p.beat) % 2 : 0);
+      b.position.set(-3.5, dance && !calm ? Math.abs(Math.sin(p.beat * Math.PI)) * 0.45 : 0, -5.6);
+      b.rotation.z = dance ? 0.13 * sway : 0.05;
+    });
+    confetti.visible = invited && !sleepy;
+    if (confetti.visible && !calm) {
+      const a = confetti.geometry.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        let y = a.getY(i) - dt * (1.1 + (i % 7) * 0.16);
+        if (y < 0) y += 10;
+        a.setY(i, y);
+        a.setX(i, a.getX(i) + Math.sin(t * 2 + i) * dt * 0.4);
+      }
+      a.needsUpdate = true;
+    }
+    // Couleurs douces qui tournent, sans flash.
+    const hue = dance ? (t * 0.09) % 1 : 0.1;
+    back.color.setHSL(dance ? hue : 0.6, dance ? 0.9 : 0.4, 0.6);
+    desk.color.setHSL(dance ? (hue + 0.5) % 1 : 0.1, dance ? 0.8 : 0.3, 0.7);
+    torch.color.setHSL(dance ? (hue + 0.25) % 1 : 0.1, dance ? 0.35 : 0.45, 0.85);
+    back.position.set(dance ? 5 * Math.sin(t * 0.7) : 0, 7, dance ? -11 : -20);
+    back.intensity = (dance ? 420 : 160) * on;
+    torch.intensity = (sleepy ? 34 : 52) * on;
+    ambient.intensity = (sleepy ? 0.7 : 1.5) * on + 0.04;
+    desk.intensity = (sleepy ? 10 : 46) * on;
+    fig.lamp.intensity = 0;
+  }
 
   let hall = null;
   const view = { w: 1, h: 1, W: 11, up: 7, low: 7, key: 2 };
@@ -286,14 +393,11 @@ export function createRenderer(canvas) {
 
   let step = -1;
   return {
-    resize, pick, keyAt, ready: fig.ready,
+    resize, pick, keyAt, ready: fig.ready, loadParty,
     setStep(i) {
       step = i;
       lunge = -1;
       fig.setPose(i);
-      // Les mains sont déjà là quand on rouvre les yeux, comme elle.
-      reach[0] = fig.pose.q.hands?.[0] || 0;
-      reach[1] = fig.pose.q.hands?.[1] || 0;
     },
     caught() {
       this.setStep(8);
@@ -306,7 +410,7 @@ export function createRenderer(canvas) {
     },
     jolt(v) { shake = Math.max(shake, v); },
     // head : déplacement de la tête en cm depuis la position de repos. lights : 0 éteint, 1 allumé.
-    draw(game, t, dt, head, lights, calm) {
+    draw(game, t, dt, head, lights, calm, party = null) {
       if (step < 0) return;
       const ease = (r) => 1 - Math.exp(-dt * r);
       const lim = (v, a) => a * Math.tanh(v / a);
@@ -320,7 +424,7 @@ export function createRenderer(canvas) {
       const flick = calm ? 1 : 0.93 + 0.05 * Math.sin(t * 9.1) + 0.04 * Math.sin(t * 23.7);
       const near = Math.min(1, step / 7);
       const close = step >= 6;
-      fig.lamp.intensity = (lunge >= 0 ? 0 : close ? 8 : step === 5 ? 20 : 36) * flick * on;
+      fig.lamp.intensity = (lunge >= 0 ? 0 : close ? 2.5 : step === 5 ? 20 : 36) * flick * on;
       torch.intensity = (lunge >= 0 ? 62 : close ? 26 : 210 - 130 * near) * on; // la lampe du joueur faiblit quand elle approche
       back.intensity = 420 * on;
       ambient.intensity = 0.06 + 0.44 * on;
@@ -331,7 +435,15 @@ export function createRenderer(canvas) {
 
       const p = fig.pose;
       // On cache la pose et pas la lampe : changer le nombre de lumières ferait recompiler les shaders.
-      p.body.visible = dark < 0.9;
+      p.body.visible = dark < 0.9 && !party;
+      if (fete) fete.g.visible = !!party;
+      if (party) drawParty(party, t, dt, on, calm);
+      else if (fete) {
+        back.color.set(0x86b2e0);
+        back.position.set(0, 6, -LENGTH + 6);
+        desk.color.set(0xb9d4ff);
+        torch.color.set(0xdde6ff);
+      }
       if (lunge >= 0) {
         // Quand elle attrape : le visage fonce sur le joueur, puis reste collé à la vitre en tremblant.
         lunge += dt;
@@ -346,20 +458,19 @@ export function createRenderer(canvas) {
         p.body.rotation.z = 0.05 * buzz * Math.sin(lunge * 61);
         // Mâchoire qui s'ouvre encore pendant le cri.
         p.body.scale.y = 1 + 0.07 * hold;
-      } else if (step >= 5 && !calm) {
+      } else if (step === 5 && !calm) {
         // Tout près, une respiration à peine visible. Elle ne se déplace pas.
         p.body.scale.y = 1 + 0.0035 * Math.sin(t * 1.7);
       }
 
-      // Mains sur les touches, dans la moitié du bas.
-      fig.sides.forEach((g, i) => {
-        g.visible = reach[i] > 0 && dark < 0.9;
-        const slam = lunge >= 0 ? 0.75 + 0.25 * Math.min(1, lunge / 0.1) : 1;
-        const tips = reach[i] * slam * view.low * 0.66;
-        g.position.set((i - 0.5) * 0.5, 0, tips);
-        g.scale.setScalar(Math.max(1, (tips + 0.4) / 8.2) * (view.W / 11 > 1.4 ? 1.2 : 1));
-        g.rotation.y = calm || lunge >= 0 ? 0 : 0.008 * Math.sin(t * 2.3 + i * 2);
-      });
+      if (p.arms) {
+        p.arms.visible = dark < 0.9 && !party;
+        // Les deux moitiés respirent avec la même lumière. Pendant la prise, les mains s'abattent.
+        const v = on * (lunge >= 0 ? 1.25 : 0.97 + 0.03 * flick);
+        p.arms.skin.material.color.setScalar(v);
+        if (p.q.fold) p.mat.color.setScalar(v);
+        p.arms.scale.z = lunge >= 0 ? 0.72 + 0.28 * Math.min(1, lunge / 0.09) : 1;
+      }
 
       game.keys.forEach((symbol, i) => {
         const k = keys[symbol];
@@ -371,13 +482,18 @@ export function createRenderer(canvas) {
         const go = k.placed ? ease(16) : 1;
         k.placed = true;
         k.g.position.set(k.g.position.x + (s.x - k.g.position.x) * go, -0.16 * k.push, k.g.position.z + (s.z - k.g.position.z) * go);
-        k.ghost.visible = lunge < 0 && step >= 6 && dark < 0.5;
-        const play = game.state === 'play' || game.state === 'train' ? 1 : 0.28;
+        k.ghost.visible = lunge < 0 && step >= 6 && dark < 0.5 && !party;
+        const play = game.state === 'play' || game.state === 'train' || party?.phase === 'dance' ? 1 : 0.28;
         // Entraînement, ou erreur à la première porte : la bonne touche s'éclaire.
         const help = symbol === game.code[game.typed] && (game.state === 'train' || game.hint > 0) ? 0.6 + 0.4 * Math.sin(t * 5) : 0;
         k.help = (k.help || 0) + (help - (k.help || 0)) * ease(12);
         k.icon.material.color.setRGB((0.86 - 0.3 * k.glow + 0.14 * k.bad) * play, (0.84 + 0.16 * k.glow - 0.6 * k.bad) * play, (0.76 - 0.6 * k.bad) * play);
-        k.slab.material.emissive.setRGB(0.5 * k.bad + 0.75 * k.help, 0.42 * k.glow + 0.34 * k.help, 0.24 * k.glow + 0.06 * k.help);
+        if (party?.phase === 'dance') {
+          // Piste de danse : une touche sur deux s'allume en mesure.
+          const lit = (i + Math.floor(i / COLS) + Math.floor(party.beat)) % 2 ? 0.1 : 0.42;
+          k.floor = (k.floor || 0) + (lit - (k.floor || 0)) * ease(10);
+          k.slab.material.emissive.setHSL((i / 8 + t * 0.05) % 1, 0.8, k.floor * 0.8 + k.glow * 0.3);
+        } else k.slab.material.emissive.setRGB(0.5 * k.bad + 0.75 * k.help, 0.42 * k.glow + 0.34 * k.help, 0.24 * k.glow + 0.06 * k.help);
       });
 
       const jx = calm ? 0 : shake * 0.22 * Math.sin(t * 71);

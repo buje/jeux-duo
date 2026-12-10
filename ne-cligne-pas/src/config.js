@@ -28,13 +28,24 @@ export const GAME = {
   slide: 0.32, // temps pendant lequel les touches glissent et ne répondent pas
   steps: 8, // positions de la Veilleuse, la dernière est la prise
   wakeBlinks: 3, // clignements pour lancer la partie, qui servent aussi à régler la détection
-  locks: 3, // verrous par porte
-  codeLength: [3, 4, 4, 5, 5, 6], // longueur du code selon la porte
-  shuffleFrom: 3, // à partir de cette porte, les touches changent de place après chaque bon symbole
-  startleFrom: 2, // à partir de cette porte, des bruits soudains
+  // Les 8 portes du jeu. locks : verrous, len : symboles par code, rest : repos après la porte (0 : aucun droit de
+  // cligner), retreat : pas rendus, shuffle : les touches bougent après chaque symbole, startle : bruits soudains.
+  doors: [
+    { locks: 2, len: 3, rest: 4, retreat: 3 },
+    { locks: 2, len: 4, rest: 3, retreat: 2 },
+    { locks: 3, len: 4, rest: 2, retreat: 2, startle: true },
+    { locks: 3, len: 5, rest: 0, retreat: 2, startle: true },
+    { locks: 3, len: 6, rest: 0, retreat: 1, startle: true, shuffle: true },
+    { locks: 3, len: 7, rest: 0, retreat: 1, startle: true, shuffle: true },
+    { locks: 4, len: 7, rest: 0, retreat: 1, startle: true, shuffle: true },
+    { locks: 4, len: 8, rest: 0, retreat: 0, startle: true, shuffle: true },
+  ],
+  // Points, tous multipliés par le numéro de la porte sauf win et spare.
+  points: { symbol: 10, lock: 50, door: 200, speed: 20, pace: 1.6, win: 5000, spare: 500 },
   startleGap: [6, 13],
-  rest: 4.5, // repos entre deux portes : cligner est permis
-  retreat: 3, // pas rendus quand une porte s'ouvre
   cooldown: 0.25, // temps minimal entre deux pas
   awayEvery: 0.55, // un pas à ce rythme quand on ne regarde pas
 };
+
+// Fin cachée : clignements pour danser, puis temps les yeux fermés.
+export const PARTY = { blinks: 16, guest: 5, sleep: 2.2, bpm: 116 };

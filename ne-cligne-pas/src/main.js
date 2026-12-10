@@ -1,10 +1,12 @@
 // Boucle du jeu : caméra, détection, règles, rendu, sons.
-import { createGame, blink, update, tap, doorsOpened } from './game.js';
+import { createGame, blink, update, tap, doorOf, rankOf } from './game.js';
+import { createParty, partyBlink, partyUpdate } from './party.js';
+import * as scores from './scores.js';
 import { createDetector, step as detect, setFront, calibrate } from './blink.js';
 import { createRenderer } from './renderer.js';
 import { GAME, PLACE } from './config.js';
 import { ICONS } from './icons.js';
-import { play, ambience } from './audio.js';
+import { play, ambience, music } from './audio.js';
 import * as tracker from './tracker.js';
 import { advise, startMotion, currentAngle, drawSide } from './placement.js';
 import { BUILD } from './version.js';
@@ -12,14 +14,13 @@ import { unlock, isEnabled, setEnabled } from '../../shared/sound.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('cam');
-const BEST = 'necligne.best';
 const LEARNED = 'necligne.appris';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const r = createRenderer($('stage'));
 
 let game = createGame();
 let det = createDetector();
-let mode = 'menu'; // menu, loading, place, play, caught, over
+let mode = 'menu'; // menu, loading, place, play, party, caught, over
 let woke = []; // clignements du réveil, pour régler la détection
 let rest = null; // position de repos de la tête
 let sample = null;
@@ -31,11 +32,15 @@ const head = { x: 0, y: 0, z: 0 };
 
 const later = (s, f) => timers.push(setTimeout(f, s * 1000));
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
-function best() { try { return +localStorage.getItem(BEST) || 0; } catch { return 0; } }
-function saveBest(n) { try { localStorage.setItem(BEST, n); } catch { /* sans conséquence */ } }
+let party = null;
+let entry = null; // dernier score enregistré
+let backTo = 'p-menu';
+const dare = scores.readChallenge(location.search);
+const showEnding = new URLSearchParams(location.search).has('fin'); // raccourci pour revoir la fin cachée
 let forceTraining = false;
 function learned() { try { return localStorage.getItem(LEARNED) === '1'; } catch { return false; } }
-const doors = (n) => `${n} porte${n > 1 ? 's' : ''}`;
+const plural = (n) => `${n} porte${n > 1 ? 's' : ''}`;
+const best = () => scores.load()[0]?.score || 0;
 
 function say(text, hold = 0) {
   $('say').textContent = text;
@@ -48,7 +53,9 @@ function drawCode() {
   $('code').innerHTML = on
     ? game.code.map((s, i) => `<svg viewBox="0 0 256 256" class="${i < game.typed ? 'done' : i === game.typed ? 'now' : ''}"><path d="${ICONS[s].d}"/></svg>`).join('')
     : '';
-  $('locks').textContent = game.state === 'train' ? 'Entraînement, sans danger' : game.state === 'wake' ? '' : `Porte ${game.door}, verrou ${Math.min(game.lock + 1, GAME.locks)} sur ${GAME.locks}`;
+  $('locks').textContent = game.state === 'train' ? 'Entraînement, sans danger' : game.state === 'wake' ? '' : `Porte ${game.door}, verrou ${Math.min(game.lock + 1, doorOf(game).locks)} sur ${doorOf(game).locks}`;
+  $('score').textContent = game.state === 'train' || game.state === 'wake' ? '' : scores.format(game.score);
+  $('code').classList.toggle('long', game.code.length > 5);
 }
 
 function react(events) {
@@ -94,19 +101,26 @@ function react(events) {
         break;
       case 'unlock':
         play('unlock');
-        if (e.lock < GAME.locks) say(`Verrou ${e.lock} ouvert, nouveau code`, 1.3);
+        if (game.state === 'play' && game.lock === e.lock) say(`Verrou ${e.lock} ouvert, nouveau code`, 1.3);
         drawCode();
         break;
       case 'rest':
         play('rest');
-        say(`Porte ${game.door} ouverte. Cligne, tu as le droit.`);
+        say(GAME.doors[game.door].rest ? 'Cligne, tu as le droit.' : 'Cligne bien. C\'est ton dernier repos.');
         drawCode();
         // Elle change de place dans le noir.
         later(0.7, () => r.setStep(game.step));
         break;
       case 'door':
-        say('Ne cligne plus.', 1.2);
+        if (e.chained) {
+          play('door');
+          r.setStep(e.step);
+          say(`Porte ${e.door} sur ${GAME.doors.length}. Pas de repos.`, 1.6);
+        } else say(doorOf(game).rest ? 'Ne cligne plus.' : 'Plus de repos maintenant. Ne cligne plus.', 1.8);
         drawCode();
+        break;
+      case 'won':
+        startParty();
         break;
       case 'startle':
         play('startle');
@@ -126,28 +140,126 @@ function caught(why) {
   play('caught');
   $('shot').hidden = true;
   // La photo part un peu après le sursaut, le temps que la tête réagisse.
-  later(0.5, () => {
-    if (!video.videoWidth) return;
-    const c = $('photo');
-    c.width = 480;
-    c.height = Math.round((480 * video.videoHeight) / video.videoWidth);
-    const g = c.getContext('2d');
-    g.translate(c.width, 0);
-    g.scale(-1, 1);
-    g.drawImage(video, 0, 0, c.width, c.height);
-    $('shot').hidden = false;
-  });
-  later(1.7, () => {
-    const n = doorsOpened(game);
-    const record = n > best();
-    if (record) saveBest(n);
-    tracker.stop(video);
-    mode = 'over';
-    $('over-title').textContent = n ? `${doors(n)} ouverte${n > 1 ? 's' : ''}` : 'Elle t\'a eu';
-    $('over-text').textContent = (why === 'blink' ? `Pris sur ton clignement numéro ${game.blinks}.` : 'Tu l\'as quittée des yeux.') + (record ? ' Nouveau record.' : best() ? ` Record : ${doors(best())}.` : '');
-    $('btn-save').hidden = $('shot').hidden;
-    $('p-over').hidden = false;
-  });
+  later(0.5, snap);
+  later(1.7, () => finish(why === 'blink' ? `Pris à la porte ${game.door}, au clignement numéro ${game.blinks}.` : `Pris à la porte ${game.door}, les yeux ailleurs.`));
+}
+
+function snap() {
+  if (!video.videoWidth) return;
+  const c = $('photo');
+  c.width = 480;
+  c.height = Math.round((480 * video.videoHeight) / video.videoWidth);
+  const g = c.getContext('2d');
+  g.translate(c.width, 0);
+  g.scale(-1, 1);
+  g.drawImage(video, 0, 0, c.width, c.height);
+  $('shot').hidden = false;
+}
+
+function finish(text) {
+  tracker.stop(video);
+  mode = 'over';
+  const before = best();
+  entry = { name: scores.myName(), score: game.score, doors: game.opened };
+  const { list, place } = scores.insert(scores.load(), entry);
+  if (game.score > 0) scores.save(list);
+  $('over-rank').textContent = `${rankOf(game.opened)}, ${plural(game.opened)} sur ${GAME.doors.length}`;
+  $('over-score').textContent = `${scores.format(game.score)} points`;
+  let more = '';
+  if (dare) {
+    const d = game.score - dare.score;
+    const who = dare.name || 'ton ami';
+    more = d > 0 ? ` Défi gagné contre ${who}, ${scores.format(d)} points devant.` : ` Il te manque ${scores.format(1 - d)} points pour battre ${who}.`;
+  } else if (game.score > before && before) more = ' Nouveau record.';
+  else if (place > 1) more = ` ${place}e score sur ce téléphone.`;
+  $('over-text').textContent = text + more;
+  $('name').value = scores.myName();
+  $('btn-save').hidden = $('shot').hidden;
+  $('btn-dare').disabled = game.score < 1;
+  $('p-over').hidden = false;
+}
+
+// Le nom saisi vaut pour ce score et pour les prochains.
+function rename() {
+  const name = scores.myName($('name').value);
+  const list = scores.load();
+  const i = list.findIndex((x) => x.score === entry?.score && x.name === entry.name);
+  if (i < 0) return;
+  list[i].name = name;
+  entry.name = name;
+  scores.save(list);
+}
+
+function showScores(from) {
+  backTo = from;
+  const list = scores.load();
+  $('list').replaceChildren(...list.map((x, i) => {
+    const li = document.createElement('li');
+    if (from === 'p-over' && entry && x.score === entry.score && x.name === entry.name) li.className = 'me';
+    const n = document.createElement('span');
+    n.textContent = `${i + 1}.`;
+    const d = document.createElement('span');
+    d.textContent = plural(x.doors || 0);
+    const b = document.createElement('b');
+    b.textContent = scores.format(x.score);
+    li.append(n, x.name || 'Anonyme', d, b);
+    return li;
+  }));
+  if (!list.length) $('list').textContent = 'Aucune partie pour l\'instant.';
+  $(from).hidden = true;
+  $('p-scores').hidden = false;
+}
+
+// ---- Fin cachée
+async function startParty() {
+  mode = 'party';
+  party = null;
+  drawCode();
+  $('hud').classList.add('party');
+  $('locks').textContent = '';
+  $('shot').hidden = true;
+  say('La dernière porte s\'ouvre…');
+  play('unlock');
+  try {
+    await r.loadParty();
+  } catch {
+    if (mode === 'party') finish('Les huit portes sont ouvertes. Tu es sorti.');
+    return;
+  }
+  if (mode === 'party') party = createParty();
+}
+
+function onParty(events) {
+  for (const e of events) {
+    switch (e.type) {
+      case 'meet':
+        play('squawk');
+        say('Oups. C\'était sa chambre. Cligne pour voir.');
+        break;
+      case 'dance':
+        say('Dodo danse quand tu clignes !', 3);
+        break;
+      case 'move':
+        play('move', e.n);
+        if (e.n === 10) snap();
+        break;
+      case 'guest':
+        say('En fait, elle voulait juste danser.', 3.5);
+        break;
+      case 'tired':
+        play('yawn');
+        say('Dodo est fatigué. Ferme les yeux pour l\'endormir.');
+        break;
+      case 'asleep':
+        play('lullaby');
+        say('Chut. Tu peux rouvrir les yeux.', 4);
+        break;
+      case 'end':
+        finish('Les huit portes sont ouvertes et Dodo fait dodo.');
+        $('hud').hidden = true;
+        break;
+    }
+  }
 }
 
 function askWake() {
@@ -172,7 +284,14 @@ function menu(message = '') {
   $('btn-play').disabled = false;
   $('btn-play').textContent = 'Jouer';
   $('btn-rules').hidden = !learned();
-  $('best').textContent = message || (best() ? `Record : ${doors(best())}` : '');
+  party = null;
+  $('hud').classList.remove('party');
+  $('p-scores').hidden = true;
+  $('btn-scores').hidden = !best();
+  $('defi').hidden = !dare;
+  $('tagline').hidden = !!dare;
+  if (dare) $('defi').textContent = `${dare.name || 'Un ami'} te défie : ${scores.format(dare.score)} points à battre.`;
+  $('best').textContent = message || (best() ? `Record : ${scores.format(best())} points` : '');
   head.x = head.y = head.z = 0;
 }
 
@@ -228,6 +347,8 @@ function begin() {
   rest = null;
   heart = 0;
   mode = 'play';
+  party = null;
+  $('hud').classList.remove('party');
   r.setStep(0);
   $('p-menu').hidden = true;
   $('p-over').hidden = true;
@@ -249,8 +370,18 @@ function onSample(s) {
   }
   for (const e of detect(det, s)) {
     if (e.type !== 'blink') continue;
+    if (mode === 'party') {
+      if (party) onParty(partyBlink(party));
+      continue;
+    }
     if (game.state === 'wake') woke.push(e);
     react(blink(game));
+    if (showEnding && game.state === 'play') {
+      game.state = 'won';
+      game.opened = GAME.doors.length;
+      startParty();
+      return;
+    }
     if (mode !== 'play') return;
   }
   if (s.head) {
@@ -268,10 +399,10 @@ function frame(now) {
   const t = now / 1000;
   const dt = Math.min(0.1, t - last || 0.016);
   last = t;
-  if (mode === 'play' || mode === 'place') {
+  if (mode === 'play' || mode === 'place' || mode === 'party') {
     try {
       const s = tracker.read(video, now);
-      if (s && mode === 'play') onSample(s);
+      if (s && mode !== 'place') onSample(s);
       else if (s) sample = s;
     } catch (e) {
       menu(`La détection s'est arrêtée : ${e.message}`);
@@ -282,6 +413,11 @@ function frame(now) {
     react(update(game, dt, det.away || det.closed));
     if (sayT > 0 && (sayT -= dt) <= 0) say('');
   }
+  if (mode === 'party') {
+    if (party) onParty(partyUpdate(party, dt, det.closed));
+    if (sayT > 0 && (sayT -= dt) <= 0) say('');
+  }
+  music(party?.phase === 'dance' ? party.beat : null);
   if (mode === 'play' && game.state === 'play' && game.step >= 3) {
     heart -= dt;
     if (heart <= 0) {
@@ -291,15 +427,21 @@ function frame(now) {
     }
   }
   ambience(mode === 'play' && game.state !== 'train' ? (game.state === 'play' ? 0.25 + (0.75 * game.step) / (GAME.steps - 1) : 0.12) : 0);
-  const lights = game.state === 'rest' && game.rest > 0.5 ? 0 : 1;
-  r.draw(game, t, dt, head, lights, calm);
+  const lights = (game.state === 'rest' && game.rest > 0.5) || (mode === 'party' && (!party || party.phase === 'dark')) ? 0 : 1;
+  r.draw(game, t, dt, head, lights, calm, party);
 }
 
 $('stage').addEventListener('pointerdown', (e) => {
-  if (mode !== 'play') return;
+  if (mode !== 'play' && mode !== 'party') return;
   const b = $('stage').getBoundingClientRect();
   const i = r.pick(e.clientX - b.left, e.clientY - b.top, b.width, b.height);
   if (i < 0) return;
+  if (mode === 'party') {
+    // Pendant la fête, les touches jouent des notes.
+    r.flash('right', game.keys[i]);
+    play('note', i);
+    return;
+  }
   const symbol = game.keys[i];
   const events = tap(game, i);
   if (events[0]) r.flash(events[0].type, symbol);
@@ -312,9 +454,46 @@ $('btn-back').onclick = () => menu();
 $('btn-again').onclick = () => start($('btn-again'), false);
 $('btn-quit').onclick = () => menu();
 $('btn-menu').onclick = () => menu();
+$('btn-scores').onclick = () => showScores('p-menu');
+$('btn-list').onclick = () => showScores('p-over');
+$('btn-close').onclick = () => { $('p-scores').hidden = true; $(backTo).hidden = false; };
+$('name').onchange = rename;
+$('name').onkeydown = (e) => { if (e.key === 'Enter') $('name').blur(); };
+$('btn-dare').onclick = async () => {
+  rename();
+  const url = scores.challengeLink(location.href, game.score, scores.myName());
+  const text = `J'ai fait ${scores.format(game.score)} points à « Ne cligne pas » (${plural(game.opened)} sur ${GAME.doors.length}). Tu tiens plus longtemps sans cligner ?`;
+  try {
+    if (navigator.share) return await navigator.share({ text, url });
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    $('btn-dare').textContent = 'Lien copié';
+    setTimeout(() => ($('btn-dare').textContent = 'Défier un ami'), 2500);
+  } catch { /* partage annulé */ }
+};
 const soundLabel = () => ($('btn-sound').textContent = isEnabled() ? 'Son activé' : 'Son coupé');
 $('btn-sound').onclick = () => { setEnabled(!isEnabled()); soundLabel(); };
-$('btn-save').onclick = () => $('photo').toBlob(async (blob) => {
+// Photo avec le score dessous, prête à être envoyée.
+function poster() {
+  const p = $('photo');
+  const c = document.createElement('canvas');
+  c.width = 720;
+  const h = Math.round((720 * p.height) / p.width);
+  c.height = h + 190;
+  const g = c.getContext('2d');
+  g.fillStyle = '#030406';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(p, 0, 0, 720, h);
+  g.textAlign = 'center';
+  g.fillStyle = '#ffb45e';
+  g.font = '800 64px -apple-system, system-ui, sans-serif';
+  g.fillText(`${scores.format(game.score)} points`, 360, h + 78);
+  g.fillStyle = '#efe4cf';
+  g.font = '500 28px -apple-system, system-ui, sans-serif';
+  g.fillText(`${rankOf(game.opened)}, ${plural(game.opened)} sur ${GAME.doors.length}`, 360, h + 122);
+  g.fillText('Ne cligne pas', 360, h + 162);
+  return c;
+}
+$('btn-save').onclick = () => poster().toBlob(async (blob) => {
   const file = new File([blob], 'ne-cligne-pas.jpg', { type: 'image/jpeg' });
   try {
     if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] });
@@ -330,7 +509,7 @@ $('btn-save').onclick = () => $('photo').toBlob(async (blob) => {
 
 // La caméra ne reste jamais allumée en arrière-plan.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && (mode === 'play' || mode === 'place' || mode === 'caught')) menu('Partie arrêtée, le jeu est passé en arrière-plan.');
+  if (document.hidden && (mode === 'play' || mode === 'place' || mode === 'caught' || mode === 'party')) menu('Partie arrêtée, le jeu est passé en arrière-plan.');
 });
 addEventListener('resize', r.resize);
 new ResizeObserver(() => r.resize()).observe($('stage'));
@@ -342,4 +521,4 @@ menu();
 requestAnimationFrame(frame);
 
 // Accès pour les tests.
-window.__ncp = { r, get game() { return game; }, get mode() { return mode; }, get det() { return det; }, head };
+window.__ncp = { r, get game() { return game; }, get mode() { return mode; }, get det() { return det; }, get party() { return party; }, head, startParty: () => { game.state = 'won'; startParty(); } };

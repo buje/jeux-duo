@@ -21,6 +21,7 @@
   <div id="hud" hidden>
     <div id="code" aria-label="Code à recopier"></div>
     <div id="locks"></div>
+    <div id="score"></div>
     <button id="btn-quit" aria-label="Quitter la partie">Quitter</button>
     <p id="say" role="status"></p>
   </div>
@@ -35,22 +36,31 @@
 
   <section class="sheet" id="p-menu">
     <h1>Ne cligne pas</h1>
-    <p class="rule">Elle n'avance que quand tu ne la vois pas.</p>
+    <p class="rule" id="defi" hidden></p>
+    <p class="rule" id="tagline">Elle n'avance que quand tu ne la vois pas.</p>
     <p>Pose le téléphone plié sur une table. En bas, touche les symboles affichés en haut, dans l'ordre. Chaque clignement la rapproche.</p>
     <button class="go" id="btn-play">Jouer</button>
     <p class="best" id="best"></p>
     <p class="small">Le jeu utilise la caméra avant. L'image est analysée sur le téléphone et n'est pas envoyée. Peut faire sursauter.</p>
-    <p class="links"><button class="link" id="btn-rules">Revoir l'entraînement</button><button class="link" id="btn-sound">Son activé</button><a class="back" href="../">Tous les jeux</a></p>
+    <p class="links"><button class="link" id="btn-rules">Revoir l'entraînement</button><button class="link" id="btn-scores">Scores</button><button class="link" id="btn-sound">Son activé</button><a class="back" href="../">Tous les jeux</a></p>
     <p class="small" id="build"></p>
+  </section>
+
+  <section class="sheet" id="p-scores" hidden>
+    <h2>Sur ce téléphone</h2>
+    <ol id="list"></ol>
+    <button class="go" id="btn-close">Retour</button>
   </section>
 
   <section class="sheet" id="p-over" hidden>
     <figure id="shot" hidden><canvas id="photo" width="320" height="240"></canvas><figcaption>Ta tête à ce moment-là</figcaption></figure>
     <div>
-      <h2 id="over-title"></h2>
+      <p id="over-rank"></p>
+      <h2 id="over-score"></h2>
       <p id="over-text"></p>
-      <button class="go" id="btn-again">Rejouer</button>
-      <p class="links"><button class="link" id="btn-save">Partager la photo</button><button class="link" id="btn-menu">Menu</button></p>
+      <label id="who">Ton nom <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Anonyme"></label>
+      <div class="pair"><button class="go" id="btn-again">Rejouer</button><button class="go alt" id="btn-dare">Défier un ami</button></div>
+      <p class="links"><button class="link" id="btn-save">Partager la photo</button><button class="link" id="btn-list">Scores</button><button class="link" id="btn-menu">Menu</button></p>
     </div>
   </section>
   <script type="module" src="src/main.js"></script>

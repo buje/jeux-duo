@@ -72,10 +72,35 @@ with sync_playwright() as p:
     J("() => { __cam.face = false; setInterval(() => { if (__ncp.mode === 'caught') __cam.face = true; }, 30); }")
     pg.wait_for_selector("#p-over:not([hidden])")
     pg.wait_for_timeout(500); pg.screenshot(path=f"{OUT}/ncp-3.png")
-    assert "1 porte" in pg.inner_text("#over-title") and pg.is_visible("#photo")
+    over = pg.inner_text("#p-over"); print(" | ".join(over.split("\n")))
+    assert "1 porte sur 8" in over and "points" in pg.inner_text("#over-score") and pg.is_visible("#photo")
     assert J("() => document.getElementById('cam').srcObject") is None, "caméra restée allumée"
+    # Nom, classement du téléphone et lien de défi.
+    pg.fill("#name", "Thomas"); pg.press("#name", "Enter")
+    J("() => { navigator.share = async (d) => { window.__shared = d; }; }")
+    pg.click("#btn-dare"); pg.wait_for_function("() => window.__shared"); link = J("() => __shared.url"); print(link, "|", J("() => __shared.text"))
+    pg.click("#btn-list"); assert "Thomas" in pg.inner_text("#list"); pg.screenshot(path=f"{OUT}/ncp-4.png"); pg.click("#btn-close")
     pg.click("#btn-again"); pg.wait_for_function("() => __ncp.mode === 'play' && __ncp.game.state === 'wake'")
-    pg.click("#btn-quit"); assert pg.is_visible("#p-menu") and "1 porte" in pg.inner_text("#best")
+    pg.click("#btn-quit"); assert pg.is_visible("#p-menu") and "Record" in pg.inner_text("#best")
+    pg.goto(link); pg.wait_for_timeout(800); assert "Thomas te défie" in pg.inner_text("#defi"); pg.screenshot(path=f"{OUT}/ncp-5.png")
+    # Fin cachée : clignements, puis yeux fermés.
+    pg.goto(base + "ne-cligne-pas/?fin"); pg.click("#btn-play"); pg.wait_for_selector("#btn-placed:not([disabled])"); pg.click("#btn-placed"); pg.wait_for_timeout(1500)
+    for _ in range(10):
+        if J("() => __ncp.mode") == "party": break
+        wink()
+    pg.wait_for_function("() => __ncp.party?.phase === 'meet'"); pg.wait_for_timeout(1500)
+    for _ in range(8):
+        wink()
+        if J("() => __ncp.party.blinks") >= 2: break
+    assert J("() => __ncp.party.phase") == "dance"
+    J("() => { __ncp.party.blinks = 8 }"); pg.wait_for_timeout(900); pg.screenshot(path=f"{OUT}/ncp-6.png")
+    J("() => { __ncp.party.blinks = 15 }")
+    for _ in range(8):
+        wink()
+        if J("() => __ncp.party.phase") == "tired": break
+    J("() => { __cam.closed = 1 }"); pg.wait_for_function("() => __ncp.party.phase === 'asleep'"); J("() => { __cam.closed = 0 }")
+    pg.wait_for_timeout(1200); pg.screenshot(path=f"{OUT}/ncp-7.png")
+    pg.wait_for_selector("#p-over:not([hidden])"); assert "8 portes sur 8" in pg.inner_text("#over-rank"); print("fin cachée complète")
     # Sons : le cri et l'ambiance sortent vraiment.
     lv = J("""async () => { const s = await import(new URL('../shared/sound.js', location.href)); const a = await import(new URL('src/audio.js', location.href));
       s.unlock(); await new Promise((r) => setTimeout(r, 300)); a.ambience(0); await new Promise((r) => setTimeout(r, 2500)); const before = s.peak();

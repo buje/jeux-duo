@@ -45,3 +45,37 @@ a.back { color: var(--bone); padding: 8px; }
 #photo { display: block; width: clamp(150px, 36vw, 240px); border-radius: 8px; border: 5px solid var(--bone); margin-bottom: 6px; }
 #p-over .go { margin: 14px 0 4px; }
 @media (max-height: 720px) { #photo { width: 130px; } .sheet { gap: 6px; } }
+
+#score { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--lamp); text-shadow: 0 0 6px #000; }
+#over-rank { color: var(--lamp); font-weight: 700; }
+#over-score { font-variant-numeric: tabular-nums; font-size: clamp(34px, 9vmin, 56px) !important; margin: 0 !important; }
+#over-text { font-size: 15px; }
+#who { display: block; margin-top: 8px; font-size: 15px; }
+#who input { width: 150px; margin-left: 6px; padding: 8px 10px; font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; text-align: left; color: var(--bone); border-radius: 10px; }
+#who input:focus { border-color: var(--lamp); box-shadow: none; }
+.pair { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.pair .go { padding: 12px 20px; font-size: 17px; }
+.go.alt { background: none; color: var(--lamp); border: 2px solid var(--lamp); padding: 10px 18px; }
+#list { list-style: none; margin: 0; padding: 0; width: min(100%, 380px); text-align: left; overflow-y: auto; }
+#list li { display: flex; gap: 10px; padding: 6px 2px; border-bottom: 1px solid rgba(239, 228, 207, 0.15); font-variant-numeric: tabular-nums; }
+#list li span { opacity: 0.6; }
+#list li b { margin-left: auto; }
+#list li.me { color: var(--lamp); }
+/* Codes longs : les symboles suivants rétrécissent pour tenir en largeur. */
+#code.long svg { width: clamp(24px, 6vmin, 40px); height: clamp(24px, 6vmin, 40px); padding: 3px; }
+#code.long svg.now { width: clamp(46px, 11.5vmin, 76px); height: clamp(46px, 11.5vmin, 76px); padding: 5px; }
+#hud.party #say { top: 12%; font-size: clamp(20px, 4.8vmin, 30px); }
+/* Fin de partie : photo à gauche du score sur le Duo ouvert, au-dessus et plus petite sur un écran étroit. */
+@media (min-width: 560px) {
+  #p-over { flex-wrap: nowrap; }
+  #p-over > div { flex: 0 1 380px; min-width: 0; }
+  #photo { width: clamp(170px, 32vw, 260px); }
+  #over-score { font-size: clamp(34px, 6.5vmin, 52px) !important; white-space: nowrap; }
+}
+@media (max-width: 559px) {
+  #p-over { gap: 4px; }
+  #photo { width: 104px; border-width: 3px; margin: 0 auto; }
+  #shot figcaption { display: none; }
+  #p-over .go { margin: 8px 0 0; }
+  #over-score { font-size: 30px !important; }
+}

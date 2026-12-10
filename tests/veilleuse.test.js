@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, blink, update, tap, doorsOpened } from '../ne-cligne-pas/src/game.js';
+import { createGame, blink, update, tap, rankOf } from '../ne-cligne-pas/src/game.js';
 import { GAME } from '../ne-cligne-pas/src/config.js';
+import { insert, readChallenge, challengeLink, format } from '../ne-cligne-pas/src/scores.js';
 
 function seeded(s = 7) {
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -60,24 +61,64 @@ test('entraînement sans danger, puis réveil', () => {
   assert.equal(solve(g).at(-1).type, 'trained');
   assert.equal(g.state, 'wake');
 });
-test('trois verrous ouvrent la porte, le repos est sans danger et elle recule', () => {
+const openDoor = (g) => { let ev = []; for (let n = GAME.doors[g.door - 1].locks; n > 0; n--) ev = solve(g); return ev; };
+test('première porte : le repos est sans danger et elle recule', () => {
   const g = started();
   for (let i = 0; i < 4; i++) { blink(g); update(g, 1, false); }
-  solve(g); solve(g);
-  assert.equal(solve(g).at(-1).type, 'rest');
-  assert.equal(g.step, 4 - GAME.retreat);
-  assert.equal(doorsOpened(g), 1);
+  assert.equal(openDoor(g).at(-1).type, 'rest');
+  assert.equal(g.step, 4 - GAME.doors[0].retreat);
   blink(g); update(g, 1, true);
   assert.equal(g.step, 1);
-  update(g, GAME.rest, false);
+  update(g, GAME.doors[0].rest, false);
   assert.equal(g.state, 'play');
   assert.equal(g.door, 2);
-  assert.equal(doorsOpened(g), 1);
+  assert.equal(g.opened, 1);
 });
-test('vingt portes se jouent jusqu\'au bout', () => {
+test('les portes montent en difficulté et le repos disparaît à la quatrième', () => {
+  const d = GAME.doors;
+  for (let i = 1; i < d.length; i++) {
+    assert.ok(d[i].locks * d[i].len > d[i - 1].locks * d[i - 1].len, `porte ${i + 1}`);
+    assert.ok(d[i].rest <= d[i - 1].rest && d[i].retreat <= d[i - 1].retreat);
+  }
+  assert.deepEqual(d.map((x) => x.rest > 0), [true, true, true, false, false, false, false, false]);
+});
+test('sans repos, la porte suivante s\'enchaîne et cligner fait avancer', () => {
   const g = started();
-  for (let d = 0; d < 20; d++) { for (let i = 0; i < GAME.locks; i++) solve(g); update(g, GAME.rest + 0.1, false); }
-  assert.equal(doorsOpened(g), 20);
-  assert.equal(g.code.length, 6);
+  for (let i = 0; i < 3; i++) { openDoor(g); update(g, 5, false); }
+  assert.equal(g.door, 4);
+  const e = openDoor(g).at(-1);
+  assert.equal(e.type, 'door');
+  assert.equal(e.chained, true);
+  assert.equal(g.state, 'play');
+  update(g, 1, false);
+  assert.equal(blink(g)[0].type, 'step');
+});
+test('la huitième porte fait gagner, le score monte à chaque porte', () => {
+  const g = started();
+  let last = 0;
+  for (let i = 0; i < GAME.doors.length; i++) {
+    const e = openDoor(g).at(-1);
+    assert.ok(g.score > last);
+    last = g.score;
+    if (i === GAME.doors.length - 1) assert.equal(e.type, 'won');
+    else if (g.state === 'rest') update(g, 5, false);
+  }
+  assert.equal(g.opened, 8);
+  assert.equal(g.state, 'won');
+  assert.deepEqual(blink(g), []);
+  assert.equal(rankOf(8), 'Sans paupières');
   assert.deepEqual([...g.keys].sort(), [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+test('aller vite rapporte plus', () => {
+  const run = (pause) => { const g = started(); for (let i = 0; i < g.code.length; i++) { update(g, pause, false); tap(g, g.keys.indexOf(g.code[g.typed])); if (g.lock) break; } return g.score; };
+  assert.ok(run(0.4) > run(3));
+});
+test('classement et liens de défi', () => {
+  const a = insert([{ name: 'A', score: 500 }, { name: 'B', score: 100 }], { name: 'C', score: 300 });
+  assert.equal(a.place, 2);
+  assert.equal(insert(Array.from({ length: 10 }, () => ({ score: 900 })), { score: 1 }).place, 0);
+  const url = challengeLink('https://x.fr/jeu/?defi=1#z', 4230, '  Édouard & co  ');
+  assert.deepEqual(readChallenge(new URL(url).search), { score: 4230, name: 'Édouard & co' });
+  for (const bad of ['', '?defi=abc', '?defi=-4', '?defi=1.5', '?defi=99999999']) assert.equal(readChallenge(bad), null);
+  assert.equal(format(1234567), '1\u202f234\u202f567');
 });

@@ -143,10 +143,50 @@ export function play(name, k = 0) {
       noise({ freq: 420, q: 0.8, dur: 0.28, gain: 0.9, pan: Math.random() * 1.6 - 0.8 });
       tone({ freq: 95, to: 45, dur: 0.35, type: 'triangle', gain: 0.6 });
       return;
+    case 'door':
+      noise({ freq: 700, q: 4, dur: 0.2, gain: 0.6 });
+      tone({ freq: 110, to: 70, dur: 0.6, type: 'triangle', gain: 0.4 });
+      return;
+    case 'squawk':
+      tone({ freq: 420, to: 880, dur: 0.14, type: 'sawtooth', gain: 0.16 });
+      tone({ freq: 900, to: 380, dur: 0.3, type: 'sawtooth', gain: 0.16, delay: 0.14 });
+      return;
+    case 'move':
+      tone({ freq: [523, 659, 784, 1047][k % 4], dur: 0.2, type: 'square', gain: 0.1 });
+      tone({ freq: 500, to: 900, dur: 0.1, type: 'sawtooth', gain: 0.09 });
+      return;
+    case 'note':
+      tone({ freq: [392, 440, 523, 587, 659, 784, 880, 1047][k], dur: 0.3, type: 'triangle', gain: 0.25 });
+      return;
+    case 'yawn':
+      tone({ freq: 300, to: 480, dur: 0.6, type: 'triangle', gain: 0.2 });
+      tone({ freq: 480, to: 170, dur: 1.1, type: 'triangle', gain: 0.2, delay: 0.6 });
+      return;
+    case 'lullaby':
+      [659, 587, 523, 392, 440, 523].forEach((f, i) => tone({ freq: f, dur: 1.1, gain: 0.14, delay: i * 0.55 }));
+      [1.2, 3.4].forEach((d) => noise({ freq: 240, q: 3, dur: 0.3, gain: 0.5, delay: d }));
+      return;
     case 'caught':
       scream(graph());
       noise({ freq: 300, q: 0.6, dur: 0.3, gain: 0.9 });
       tone({ freq: 88, to: 28, dur: 1.1, gain: 0.8 });
       return;
   }
+}
+
+// Musique de la fin cachée, calée sur le temps fort du jeu. beat : position en temps, null pour l'arrêter.
+let lastHalf = -1;
+export function music(beat) {
+  if (beat === null) {
+    lastHalf = -1;
+    return;
+  }
+  const half = Math.floor(beat * 2);
+  if (half === lastHalf || !ready()) return;
+  lastHalf = half;
+  const bar = [98, 98, 131, 147][Math.floor(half / 8) % 4];
+  if (half % 2 === 0) tone({ freq: 130, to: 44, dur: 0.16, gain: 0.6 });
+  else noise({ freq: 7000, q: 1.2, dur: 0.05, gain: 0.3 });
+  if (half % 4 === 2) noise({ freq: 1700, q: 0.9, dur: 0.12, gain: 0.35 });
+  tone({ freq: bar * (half % 2 ? 2 : 1), dur: 0.16, type: 'sawtooth', gain: 0.1 });
 }
