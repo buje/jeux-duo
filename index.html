@@ -39,7 +39,7 @@
 <body>
   <main>
     <h1>JEUX POUR IPHONE <span>DUO</span></h1>
-    <p class="lead">Trois jeux pensés pour l'écran pliable. Choisis le tien.</p>
+    <p class="lead">Deux jeux pensés pour l'écran pliable. Choisis le tien.</p>
     <div class="games">
       <a class="card" href="air-hockey/">
         <svg viewBox="0 0 284 200" aria-hidden="true">
@@ -58,25 +58,6 @@
         <span class="go">Jouer</span>
         <p class="date" id="date-air-hockey"></p>
       </a>
-      <a class="card" href="flipper/">
-        <svg viewBox="0 0 284 200" aria-hidden="true">
-          <path d="M92 150 L92 60 A50 44 0 0 1 192 60 L192 150" fill="none" stroke="#6f8cff" stroke-width="2"/>
-          <line x1="92" y1="104" x2="192" y2="104" stroke="#80ffb8" stroke-width="3"/>
-          <circle cx="122" cy="70" r="10" fill="none" stroke="#ff2985" stroke-width="3"/>
-          <circle cx="162" cy="70" r="10" fill="none" stroke="#ff2985" stroke-width="3"/>
-          <circle cx="142" cy="90" r="10" fill="none" stroke="#ff2985" stroke-width="3"/>
-          <line x1="92" y1="150" x2="118" y2="170" stroke="#6f8cff" stroke-width="2"/>
-          <line x1="192" y1="150" x2="166" y2="170" stroke="#6f8cff" stroke-width="2"/>
-          <line x1="118" y1="171" x2="136" y2="180" stroke="#1accff" stroke-width="5" stroke-linecap="round"/>
-          <line x1="166" y1="171" x2="148" y2="180" stroke="#1accff" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="150" cy="128" r="6" fill="#fff3d6"/>
-        </svg>
-        <h2>Flipper plié</h2>
-        <p>La moitié du haut est un mur où la bille tombe vite, la moitié du bas est le plateau sous tes pouces.</p>
-        <p class="how">Téléphone plié comme un ordinateur portable</p>
-        <span class="go">Jouer</span>
-        <p class="date" id="date-flipper"></p>
-      </a>
       <a class="card" href="ne-cligne-pas/">
         <img src="ne-cligne-pas/carte.jpg" width="568" height="400" alt="">
         <h2>Ne cligne pas</h2>
@@ -90,11 +71,9 @@
   </main>
   <script type="module">
     import { BUILD as airHockey } from './air-hockey/src/version.js';
-    import { BUILD as flipper } from './flipper/src/version.js';
     import { BUILD as neClignePas } from './ne-cligne-pas/src/version.js';
     document.getElementById('date-ne-cligne-pas').textContent = 'Mis à jour le ' + neClignePas;
     document.getElementById('date-air-hockey').textContent = 'Mis à jour le ' + airHockey;
-    document.getElementById('date-flipper').textContent = 'Mis à jour le ' + flipper;
   </script>
 </body>
 </html>

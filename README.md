@@ -1,16 +1,12 @@
 # Jeux pour iPhone Duo
 
-Trois jeux web pensés pour l'écran pliable de l'iPhone Duo.
+Deux jeux web pensés pour l'écran pliable de l'iPhone Duo.
 
 **Jouer :** https://buje.github.io/air-hockey-duo/
 
 ## Ne cligne pas
 
 Elle n'avance que quand tu ne la vois pas. La caméra avant repère tes clignements, l'image reste sur le téléphone. Peut faire sursauter.
-
-## Flipper plié
-
-Plie le téléphone comme un ordinateur portable. La moitié du haut est un mur où la bille tombe vite, la moitié du bas est le plateau sous tes pouces.
 
 ## Air Hockey Duo
 
@@ -30,5 +26,6 @@ Aucune dépendance et aucune étape de build. Servir le dossier avec n'importe q
 ```
 npm test        # physique, règles, géométrie
 npm run smoke   # air hockey dans Chrome sans écran
-python3 tests/flipper-smoke.py   # flipper et page d'accueil
+python3 tests/accueil-smoke.py   # page d'accueil
+python3 tests/veilleuse-smoke.py # ne cligne pas, partie complète
 ```
