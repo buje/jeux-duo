@@ -14,6 +14,7 @@ with sync_playwright() as p:
     # Petite fenêtre aux proportions du Duo : le rendu se fait sans carte graphique.
     ctx = b.new_context(viewport={"width": 400, "height": 520}, has_touch=True)
     ctx.add_init_script(CAMERA)
+    ctx.add_init_script("Object.defineProperty(navigator, 'devicePosture', { value: { type: 'folded' } })") # cette petite fenêtre passerait pour un téléphone classique
     pg = ctx.new_page(); pg.set_default_timeout(90000)
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)

@@ -29,7 +29,7 @@ export const PROTOCOL = {
 };
 
 // Placement du téléphone. Angles en degrés, distances en cm, high/low/side en proportion de la distance.
-export const PLACE = { ideal: [100, 125], slack: 6, flat: 168, high: 0.34, low: -0.34, side: 0.4, near: 22, far: 70 };
+export const PLACE = { ideal: [100, 125], slack: 6, flat: 168, high: 0.34, low: -0.34, side: 0.4, near: 22 };
 
 export const GAME = {
   slide: 0.32, // temps pendant lequel les touches glissent et ne répondent pas

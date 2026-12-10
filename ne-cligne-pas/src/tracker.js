@@ -35,7 +35,7 @@ export async function start(video) {
   lastTime = -1;
   mini.same = 0;
   mini.last = null;
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Ce navigateur ne donne pas accès à la caméra.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Ce navigateur ne donne pas accès à la caméra. Ouvre le lien dans Safari ou Chrome.');
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
     audio: false,

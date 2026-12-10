@@ -8,6 +8,8 @@ Deux jeux web pensés pour l'écran pliable de l'iPhone Duo.
 
 Elle n'avance que quand tu ne la vois pas. La caméra avant repère tes clignements, l'image reste sur le téléphone. Peut faire sursauter.
 
+Sur Duo, plie le téléphone comme un ordinateur portable. Marche aussi sur un téléphone classique tenu en main, une tablette ou un ordinateur avec webcam.
+
 ## Air Hockey Duo
 
 Ouvre le téléphone, pose-le à plat sur la table : le pli de l'écran est le filet.

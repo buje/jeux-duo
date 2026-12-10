@@ -9,6 +9,7 @@ import { ICONS, DOOR, EYE } from './icons.js';
 import { play, ambience, music } from './audio.js';
 import * as tracker from './tracker.js';
 import { advise, startMotion, currentAngle, drawSide } from './placement.js';
+import { readDevice, TEXTS } from './device.js';
 import { packTrace } from './report.js';
 import { BUILD } from './version.js';
 import { unlock, isEnabled, setEnabled } from '../../shared/sound.js';
@@ -18,6 +19,23 @@ const video = $('cam');
 const LEARNED = 'necligne.appris';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const r = createRenderer($('stage'));
+
+let kind = 'fold'; // type d'appareil, relu au menu et au placement
+let T = TEXTS.fold;
+function setDevice() {
+  kind = readDevice();
+  T = TEXTS[kind];
+  document.body.dataset.kind = kind;
+  $('how').textContent = T.how;
+  $('which-cam').textContent = T.camera;
+  $('which-device').textContent = T.name;
+  $('here').textContent = T.here;
+  $('side').toggleAttribute('hidden', kind !== 'fold');
+  $('place-angle').hidden = kind !== 'fold';
+}
+// Téléphone couché : les deux moitiés seraient trop basses. La partie attend qu'il soit redressé.
+const lying = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+lying.addEventListener('change', () => { det.base = det.pulse = det.lastFace = null; });
 
 let game = createGame();
 let det = createDetector();
@@ -112,7 +130,7 @@ function react(events) {
         $('code').classList.remove('miss');
         void $('code').offsetWidth; // relance l'animation
         $('code').classList.add('miss');
-        say(game.state === 'train' ? 'Touche d\'abord le symbole orange' : 'Erreur. Elle avance.', game.state === 'train' ? 0 : 1.4);
+        say(game.state === 'train' ? T.first : 'Erreur. Elle avance.', game.state === 'train' ? 0 : 1.4);
         break;
       case 'unlock':
         play('unlock');
@@ -291,6 +309,7 @@ function askWake() {
 }
 
 function menu(message = '') {
+  setDevice();
   clearTimers();
   video.classList.remove('show');
   $('p-place').hidden = true;
@@ -328,7 +347,7 @@ async function start(button, place = true) {
   button.textContent = 'Chargement…';
   try {
     // iOS n'affiche qu'une demande d'autorisation à la fois : l'inclinaison puis la caméra.
-    await startMotion();
+    if (kind === 'fold') await startMotion();
     await Promise.all([tracker.start(video), r.ready]);
   } catch (e) {
     tracker.stop(video);
@@ -351,9 +370,11 @@ async function start(button, place = true) {
 
 function showPlace() {
   const a = currentAngle();
-  const tip = advise(sample?.face ? sample.head : null, a);
-  drawSide($('side'), a, tip.known);
-  $('place-angle').textContent = `Inclinaison idéale : ${PLACE.ideal[0]} à ${PLACE.ideal[1]}°` + (tip.known ? `. La tienne : ${Math.round(a)}°` : '');
+  const tip = advise(sample?.face ? sample.head : null, a, kind);
+  if (kind === 'fold') {
+    drawSide($('side'), a, tip.known);
+    $('place-angle').textContent = `Inclinaison idéale : ${PLACE.ideal[0]} à ${PLACE.ideal[1]}°` + (tip.known ? `. La tienne : ${Math.round(a)}°` : '');
+  }
   if ($('place-text').textContent !== tip.text) $('place-text').textContent = tip.text;
   $('place-text').classList.toggle('ok', tip.ok);
   // Un conseil n'est jamais bloquant, il faut seulement que le visage soit visible.
@@ -382,7 +403,7 @@ function begin() {
   $('p-over').hidden = true;
   $('hud').hidden = false;
   $('shade').hidden = false;
-  if (game.state === 'train') say('Touche en bas le symbole orange');
+  if (game.state === 'train') say(T.train);
   else askWake();
   drawCode();
 }
@@ -504,7 +525,7 @@ function frame(now) {
       if (s && alive) lastSample = now;
       if (s && !frozen && (mode === 'place' || alive)) {
         if (mode === 'place') sample = s;
-        else onSample(s);
+        else if (!lying.matches) onSample(s);
       }
     } catch (e) {
       menu(`La détection s'est arrêtée : ${e.message}`);
@@ -516,11 +537,11 @@ function frame(now) {
   }
   if (mode === 'place') showPlace();
   if (mode === 'play') {
-    if (!frozen) react(update(game, dt, det.away || det.closed));
+    if (!frozen && !lying.matches) react(update(game, dt, det.away || det.closed));
     if (sayT > 0 && (sayT -= dt) <= 0) say('');
   }
   if (mode === 'party') {
-    if (party) onParty(partyUpdate(party, dt, det.closed));
+    if (party && !lying.matches) onParty(partyUpdate(party, dt, det.closed));
     if (sayT > 0 && (sayT -= dt) <= 0) say('');
   }
   music(party?.phase === 'dance' ? party.beat : null);
@@ -567,7 +588,7 @@ $('btn-close').onclick = () => { $('p-scores').hidden = true; $(backTo).hidden =
 $('btn-data').onclick = async () => {
   const round = (v) => Math.round(v * 100) / 100;
   const doors = Object.fromEntries(Object.entries(journal?.doors || {}).map(([k, d]) => [k, { sec: round(d.t1 - d.t0), ips: round(d.n / Math.max(0.1, d.t1 - d.t0)), perdues: d.perdues, base: d.base.map(round), vus: d.vus, regards: d.regards }]));
-  const text = JSON.stringify({ jeu: 'ne-cligne-pas', build: BUILD, porte: game.door, score: game.score, erreurs: game.errors, rythme: round(game.played / Math.max(1, game.hits)), ferme: [round(det.shut0), round(det.shut)], relances: journal?.restarts, clignements: journal?.blinks, moteur: tracker.info, doors, fin: packTrace(journal?.trace || []) });
+  const text = JSON.stringify({ jeu: 'ne-cligne-pas', build: BUILD, appareil: kind, porte: game.door, score: game.score, erreurs: game.errors, rythme: round(game.played / Math.max(1, game.hits)), ferme: [round(det.shut0), round(det.shut)], relances: journal?.restarts, clignements: journal?.blinks, moteur: tracker.info, doors, fin: packTrace(journal?.trace || []) });
   try {
     await navigator.clipboard.writeText(text);
     $('btn-data').textContent = 'Copié, colle-le dans la conversation';
@@ -630,7 +651,10 @@ $('btn-save').onclick = () => poster().toBlob(async (blob) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && (mode === 'play' || mode === 'place' || mode === 'caught' || mode === 'party')) menu('Partie arrêtée, le jeu est passé en arrière-plan.');
 });
-addEventListener('resize', r.resize);
+addEventListener('resize', () => {
+  r.resize();
+  if (mode === 'menu' || mode === 'place') setDevice(); // pliable ouvert ou fermé en cours de route
+});
 new ResizeObserver(() => r.resize()).observe($('stage'));
 
 $('build').textContent = 'Mis à jour le ' + BUILD;

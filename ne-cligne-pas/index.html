@@ -41,16 +41,16 @@
     <h1>Ne cligne pas</h1>
     <p class="rule" id="defi" hidden></p>
     <p class="rule" id="tagline">Elle n'avance que quand tu ne la vois pas.</p>
-    <p>Pose le téléphone plié sur une table. En bas, touche les symboles affichés en haut, dans l'ordre. Un clignement, une erreur ou le temps écoulé la rapproche. <b>Ouvre les 8 portes pour sortir.</b></p>
+    <p><span id="how"></span> Un clignement, une erreur ou le temps écoulé la rapproche. <b>Ouvre les 8 portes pour sortir.</b></p>
     <button class="go" id="btn-play">Jouer</button>
     <p class="best" id="best"></p>
-    <p class="small">Le jeu utilise la caméra avant. L'image est analysée sur le téléphone et n'est pas envoyée. Peut faire sursauter.</p>
+    <p class="small">Le jeu utilise <span id="which-cam">la caméra</span>. L'image est analysée sur <span id="which-device">ton appareil</span> et n'est pas envoyée. Peut faire sursauter.</p>
     <p class="links"><button class="link" id="btn-rules">Revoir l'entraînement</button><button class="link" id="btn-scores">Scores</button><button class="link" id="btn-sound">Son activé</button><a class="back" href="../">Tous les jeux</a></p>
     <p class="small" id="build"></p>
   </section>
 
   <section class="sheet" id="p-scores" hidden>
-    <h2>Sur ce téléphone</h2>
+    <h2 id="here">Sur cet appareil</h2>
     <ol id="list"></ol>
     <button class="go" id="btn-close">Retour</button>
   </section>
@@ -67,6 +67,7 @@
       <button class="link tiny" id="btn-data">Souci de détection ? Copier les mesures</button>
     </div>
   </section>
+  <div id="turn" role="status"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,221.66l-24,24A8,8,0,0,1,168,240V224H80a24,24,0,0,1-24-24V104a8,8,0,0,1,16,0v96a8,8,0,0,0,8,8h88V192a8,8,0,0,1,13.66-5.66l24,24A8,8,0,0,1,205.66,221.66ZM80,72a8,8,0,0,0,8-8V48h88a8,8,0,0,1,8,8v96a8,8,0,0,0,16,0V56a24,24,0,0,0-24-24H88V16a8,8,0,0,0-13.66-5.66l-24,24a8,8,0,0,0,0,11.32l24,24A8,8,0,0,0,80,72Z"/></svg><p>Tourne le téléphone à la verticale</p></div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

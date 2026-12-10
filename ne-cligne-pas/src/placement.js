@@ -1,5 +1,6 @@
 // Aide au placement du téléphone : angle du pli et position du visage. Les calculs sont purs.
 import { PLACE } from './config.js';
+import { TEXTS } from './device.js';
 
 // Ouverture du pli en degrés, si le capteur est dans la moitié debout et l'autre moitié posée à plat.
 // Écran vertical : 90. Écran à plat : 180. Renvoie null si la mesure est inutilisable.
@@ -12,19 +13,21 @@ export function openingAngle(g) {
 
 // head : { x, y, z } en cm vu de la caméra, ou null. angle : degrés ou null.
 // Renvoie une seule consigne à la fois, la plus utile.
-export function advise(head, angle, c = PLACE) {
+// kind : type d'appareil. L'angle ne compte que sur un pliable.
+export function advise(head, angle, kind = 'fold', c = PLACE) {
+  const say = TEXTS[kind];
   // Un capteur à plat est dans la moitié posée : il ne dit rien du pli.
-  const known = angle !== null && angle < c.flat;
-  if (!head) return { ok: false, known, text: 'Je ne vois pas ton visage. Mets-toi face à l\'écran du haut.' };
+  const known = kind === 'fold' && angle !== null && angle < c.flat;
+  if (!head) return { ok: false, known, text: say.noFace };
   const up = head.y / head.z;
-  if (up > c.high) return { ok: false, known, text: 'Ouvre un peu plus le téléphone' };
-  if (up < c.low) return { ok: false, known, text: 'Referme un peu le téléphone' };
+  if (up > c.high) return { ok: false, known, text: say.up };
+  if (up < c.low) return { ok: false, known, text: say.down };
   if (head.z < c.near) return { ok: false, known, text: 'Recule un peu' };
-  if (head.z > c.far) return { ok: false, known, text: 'Rapproche-toi un peu' };
+  if (head.z > say.far) return { ok: false, known, text: 'Rapproche-toi un peu' };
   if (Math.abs(head.x) / head.z > c.side) return { ok: false, known, text: 'Mets-toi bien en face' };
-  if (known && angle > c.ideal[1] + c.slack) return { ok: false, known, text: 'Referme un peu le téléphone' };
-  if (known && angle < c.ideal[0] - c.slack) return { ok: false, known, text: 'Ouvre un peu plus le téléphone' };
-  return { ok: true, known, text: 'Parfait, ne bouge plus le téléphone' };
+  if (known && angle > c.ideal[1] + c.slack) return { ok: false, known, text: say.down };
+  if (known && angle < c.ideal[0] - c.slack) return { ok: false, known, text: say.up };
+  return { ok: true, known, text: say.ok };
 }
 
 let angle = null;

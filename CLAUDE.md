@@ -26,7 +26,7 @@ Un dossier par jeu à la racine, avec son `index.html`, son `src/` et son `src/v
 ## Avant chaque mise en ligne
 
 1. Mettre à jour la date dans le `src/version.js` de chaque jeu modifié (heure de La Réunion).
-2. `npm test`, `npm run smoke` (air hockey), `python3 tests/accueil-smoke.py` (page d'accueil) et `python3 tests/veilleuse-smoke.py` (ne cligne pas) : tout doit passer. Si le jeu à distance est touché : `python3 tests/net-smoke.py` (demande `npm i peer` dans `/tmp/pj`).
+2. `npm test`, `npm run smoke` (air hockey), `python3 tests/accueil-smoke.py` (page d'accueil), `python3 tests/veilleuse-smoke.py` (ne cligne pas, partie complète) et `python3 tests/formats-smoke.py` (ne cligne pas sur téléphone, tablette, ordinateur et pliable) : tout doit passer. Si le jeu à distance est touché : `python3 tests/net-smoke.py` (demande `npm i peer` dans `/tmp/pj`).
 3. Pousser sur `main`. Thomas teste sur son iPhone Duo, le jeu ne se valide pas en local.
 4. Vérifier en ligne : `python3 tests/smoke.py https://buje.github.io/air-hockey-duo/air-hockey/` et `python3 tests/accueil-smoke.py https://buje.github.io/air-hockey-duo/`.
 
@@ -46,3 +46,4 @@ Un dossier par jeu à la racine, avec son `index.html`, son `src/` et son `src/v
 - Vibrations : impossibles en web sur iPhone (Safari n'a pas `navigator.vibrate` et l'astuce de l'interrupteur a été corrigée par Apple dans iOS 26.5). `air-hockey/src/haptics.js` ne sert qu'aux navigateurs Android. Le vrai retour haptique demande une app native.
 - Safari n'expose le pli que derrière des feature flags : le jeu déduit fermé ou ouvert de la taille de fenêtre (`classify` dans `air-hockey/src/display.js`).
 - Le ressenti (tactile, gestes système, chauffe, fluidité) ne se juge que sur l'appareil de Thomas. Lui demander ses retours plutôt que deviner.
+- Ne cligne pas : `ne-cligne-pas/src/device.js` reconnaît l'appareil (`fold`, `phone`, `tablet`, `desktop`) et contient tous les textes qui en dépendent. Le réglage d'inclinaison et l'autorisation du capteur n'existent que pour `fold`. Sur ordinateur et tablette le jeu est une colonne centrée. Téléphone couché : partie en pause et écran « Tourne le téléphone ».

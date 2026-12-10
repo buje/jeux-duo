@@ -98,3 +98,13 @@ a.back { color: var(--bone); padding: 8px; }
 #eye.shut { fill: var(--lamp); opacity: 1; }
 #eye.lost { fill: #ff4d4d; opacity: 1; }
 .link.tiny { font-size: 11px; padding: 4px; opacity: 0.45; color: var(--bone); }
+
+/* Écrans d'un seul tenant : pas de pli à respecter. Les panneaux prennent la hauteur qu'il leur faut. */
+body:not([data-kind='fold']) .sheet { height: auto; min-height: 50%; max-height: 100%; }
+/* Ordinateur ou tablette couchée : le jeu reste une colonne au centre au lieu de s'étaler. */
+html { background: var(--bg); }
+body:is([data-kind='desktop'], [data-kind='tablet']) { width: min(100vw, 92vh); margin-inline: auto; }
+#turn { display: none; position: absolute; inset: 0; z-index: 5; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--bg); font-size: 20px; font-weight: 700; }
+#turn svg { width: 72px; fill: var(--lamp); }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { #turn { display: flex; } }
+@media (hover: hover) and (pointer: fine) { #stage { cursor: pointer; } }
