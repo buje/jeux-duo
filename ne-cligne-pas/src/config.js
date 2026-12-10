@@ -3,9 +3,10 @@ export const DETECT = {
   shut: 0.67, // score d'un œil fermé, réglé ensuite sur le joueur
   // La course de la paupière est ce qui sépare le niveau actuel de l'œil fermé. Elle rétrécit quand le regard baisse.
   rise: 0.5, // part de la course pour suspecter un clignement
-  brief: 0.15, // plus court que ça au sommet, c'est une paupière : un regard posé sur une touche dure plus longtemps
-  depth: 0.6, // part de la course à atteindre quand c'est bref
-  margin: 0.065, // sinon, il faut arriver à moins de ça du niveau d'un œil fermé
+  // Pour confirmer, le score doit arriver à moins de margin du niveau d'un œil fermé. Un coup d'œil du code vers les
+  // touches, ou d'une rangée à l'autre, s'arrête avant. Regard très bas, la marge suit la course restante (slack).
+  margin: 0.052,
+  slack: 0.42,
   minRise: 0.05, // plancher, au-dessus du tremblement du score
   reopen: 0.5, // part de la hausse à reperdre pour considérer l'œil rouvert
   fall: 0.13, // durée maximale de la réouverture (0,07 s mesurée sur le Duo, 0,25 s quand le regard descend)
@@ -48,8 +49,9 @@ export const GAME = {
     { locks: 4, len: 8, rest: 0, retreat: 0, startle: true, shuffle: true, drift: [2.4, 4.2], swaps: 0 },
   ],
   // Chrono de chaque verrou : base + symboles restants x allure. L'allure se resserre à chaque verrou, de la première
-  // valeur à la dernière. lead : temps en plus au premier verrou d'une porte. Temps écoulé : un pas, puis ça repart.
-  clock: { base: 0.9, pace: [1.5, 0.62], lead: 0.8 },
+  // valeur à la dernière. lead : temps en plus au premier verrou d'une porte.
+  // ease : temps multiplié sur les premières portes, pour prendre le jeu en main. Temps écoulé : un pas, puis ça repart.
+  clock: { base: 0.9, pace: [1.5, 0.62], lead: 0.8, ease: [1.9, 1.45, 1.2] },
   // Points, tous multipliés par le numéro de la porte sauf win et spare.
   points: { symbol: 10, lock: 50, door: 200, speed: 20, win: 5000, spare: 500 },
   startleGap: [6, 13],

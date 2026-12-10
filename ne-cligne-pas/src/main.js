@@ -95,6 +95,7 @@ function react(events) {
         play('step', k);
         heart = 0.5;
         if (e.why === 'unseen') say('Regarde-la !', 1);
+        if (e.why === 'blink') say('Tu as cligné.', 0.9);
         // Sur une erreur, on la regarde : la lumière cligne à la place du joueur.
         if (e.why === 'wrong' || e.why === 'time') r.blackout();
         break;
@@ -373,7 +374,7 @@ function begin() {
   lastSample = performance.now();
   frozen = false;
   restarts = 0;
-  journal = { doors: {}, trace: [], restarts: [] };
+  journal = { doors: {}, trace: [], restarts: [], blinks: [] };
   party = null;
   $('hud').classList.remove('party');
   r.setStep(0);
@@ -394,7 +395,12 @@ function note(s, events) {
   if (!s.face) d.perdues++;
   if (det.base !== null) d.base = [Math.min(d.base[0], det.base), Math.max(d.base[1], det.base)];
   for (const e of events) {
-    if (e.type === 'blink') d.vus++;
+    if (e.type === 'blink') {
+      d.vus++;
+      // Porte, départ, sommet, durée et niveau fermé : de quoi reconnaître un faux clignement.
+      journal.blinks.push([game.door, e.base, e.peak, e.dur, det.shut].map((v) => Math.round(v * 100) / 100));
+      if (journal.blinks.length > 60) journal.blinks.shift();
+    }
     if (e.type === 'gaze' || e.type === 'hold') d.regards++;
   }
   journal.trace.push({ face: s.face, blink: s.blink, down: s.down });
@@ -561,7 +567,7 @@ $('btn-close').onclick = () => { $('p-scores').hidden = true; $(backTo).hidden =
 $('btn-data').onclick = async () => {
   const round = (v) => Math.round(v * 100) / 100;
   const doors = Object.fromEntries(Object.entries(journal?.doors || {}).map(([k, d]) => [k, { sec: round(d.t1 - d.t0), ips: round(d.n / Math.max(0.1, d.t1 - d.t0)), perdues: d.perdues, base: d.base.map(round), vus: d.vus, regards: d.regards }]));
-  const text = JSON.stringify({ jeu: 'ne-cligne-pas', build: BUILD, porte: game.door, score: game.score, erreurs: game.errors, rythme: round(game.played / Math.max(1, game.hits)), ferme: [round(det.shut0), round(det.shut)], relances: journal?.restarts, moteur: tracker.info, doors, fin: packTrace(journal?.trace || []) });
+  const text = JSON.stringify({ jeu: 'ne-cligne-pas', build: BUILD, porte: game.door, score: game.score, erreurs: game.errors, rythme: round(game.played / Math.max(1, game.hits)), ferme: [round(det.shut0), round(det.shut)], relances: journal?.restarts, clignements: journal?.blinks, moteur: tracker.info, doors, fin: packTrace(journal?.trace || []) });
   try {
     await navigator.clipboard.writeText(text);
     $('btn-data').textContent = 'Copié, colle-le dans la conversation';

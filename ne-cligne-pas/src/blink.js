@@ -88,10 +88,10 @@ export function step(d, { t, face, blink, yaw = 0 }) {
     d.base = Math.min(blink, p.base + (p.peak - p.base) * 0.3);
     // À basse cadence, la chute ne peut pas être mesurée plus finement que deux images.
     const quick = t - p.high <= Math.max(c.fall, p.gap * 2.1);
-    const deep = !d.tuned ? p.peak - p.base >= p.room * 0.45 : p.high - p.t0 < c.brief ? p.peak - p.base >= p.room * c.depth : p.peak >= d.shut - c.margin;
+    const deep = !d.tuned ? p.peak - p.base >= p.room * 0.45 : p.peak >= d.shut - Math.min(c.margin, p.room * c.slack);
     if (!quick) d.base = blink;
     // Le niveau fermé suit lentement le joueur (fatigue, lumière, posture).
-    if (quick && deep) d.shut = Math.max(d.shut0 - 0.04, Math.min(d.shut0 + 0.08, d.shut + (p.peak - d.shut) * 0.12));
+    if (quick && deep) d.shut = Math.max(d.shut0 - 0.015, Math.min(d.shut0 + 0.08, d.shut + (p.peak - d.shut) * 0.12));
     events.push({ type: quick && deep ? 'blink' : 'gaze', t, t0: p.t0, dur: t - p.t0, peak: p.peak, base: p.base });
   }
   return events;

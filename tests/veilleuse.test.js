@@ -197,3 +197,11 @@ test('une touche qui glisse ne répond pas, ensuite l\'erreur compte', () => {
   update(g, GAME.slide + 0.05, false);
   assert.equal(tap(g, wrongKey(g))[1].type, 'step');
 });
+
+test('le temps est large au début puis se resserre', () => {
+  const g = started();
+  assert.ok(g.limit > 11, 'premier verrou');
+  const each = GAME.doors.map((d, i) => { g.door = i + 1; g.lock = 0; return timeFor(g, d.len) / d.len; });
+  assert.ok(each[0] > each[1] && each[1] > each[2] && each[2] > each[3]);
+  assert.ok(each[0] > 2 * each[3]);
+});

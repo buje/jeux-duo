@@ -132,13 +132,21 @@ test('clignements vus même quand le regard reste bas sur les touches', () => {
     assert.ok(seen >= 9 && extra === 0, `${60 / every} images par seconde, +${lift} : ${seen} vus, ${extra} en trop`);
   }
 });
-test('aller-retour rapides du regard entre le code et les touches : aucun clignement', () => {
-  const d = createDetector();
-  let v = 0.3;
-  let n = 0;
-  for (let i = 0; i < 30 * 60; i++) {
-    v += ((Math.floor(i / 14) % 2 ? 0.49 : 0.3) - v) * 0.55;
-    n += count(step(d, { t: i / 30, face: true, yaw: 0, blink: v }), 'blink');
+// Retour de Thomas du 10/12/2026 : des clignements comptés alors qu'il ne clignait pas.
+test('regards rapides du code aux touches et d\'une rangée à l\'autre : aucun clignement', () => {
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [from, to] of [[0.3, 0.42], [0.3, 0.5], [0.3, 0.58], [0.42, 0.5], [0.45, 0.55], [0.48, 0.58]]) for (const every of [1, 2, 3]) {
+    const d = createDetector();
+    calibrate(d, [{ peak: 0.67 }]);
+    let v = from, goal = from, next = 0, n = 0, shut = 0;
+    for (let i = 0; i < 60 * 120; i++) {
+      if (i >= next) { goal = (goal < (from + to) / 2 ? to : from) + (rnd() - 0.5) * 0.03; next = i + 10 + rnd() * 45; }
+      v += (goal - v) * 0.35;
+      if (i % every) continue;
+      n += count(step(d, { t: i / 60, face: true, yaw: 0, blink: v + (rnd() - 0.5) * 0.02 }), 'blink');
+      shut += d.closed;
+    }
+    assert.ok(n === 0 && shut === 0, `${from} à ${to}, ${60 / every} images par seconde : ${n} faux, ${shut} fermés`);
   }
-  assert.equal(n, 0);
 });

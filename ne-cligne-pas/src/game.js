@@ -34,7 +34,7 @@ export function timeFor(g, n) {
   const all = g.cfg.doors.reduce((a, d) => a + d.locks, 0);
   const done = g.cfg.doors.slice(0, g.door - 1).reduce((a, d) => a + d.locks, 0) + g.lock;
   const each = pace[0] + ((pace[1] - pace[0]) * done) / (all - 1);
-  return base + n * (each + (doorOf(g).shuffle ? g.cfg.slide : 0));
+  return (base + n * (each + (doorOf(g).shuffle ? g.cfg.slide : 0))) * (g.cfg.clock.ease[g.door - 1] || 1);
 }
 
 export const doorOf = (g) => g.cfg.doors[g.door - 1];
