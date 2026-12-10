@@ -68,5 +68,7 @@ export function read(video, now) {
     blink: (s.eyeBlinkLeft + s.eyeBlinkRight) / 2,
     down: (s.eyeLookDownLeft + s.eyeLookDownRight) / 2,
     yaw: m ? yawOf(m) : 0,
+    // Position de la tête en cm, vue du joueur : x vers sa droite, y vers le haut, z sa distance.
+    head: m ? { x: -m[12], y: m[13], z: -m[14] } : null,
   };
 }

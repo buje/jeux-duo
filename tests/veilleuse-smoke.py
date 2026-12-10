@@ -1,0 +1,66 @@
+"""Partie complète de « Ne cligne pas » dans Chrome sans écran, avec la vraie détection et une fausse caméra.
+
+Usage : python3 tests/veilleuse-smoke.py [url de la racine du site]. Captures dans /tmp/ah. MP_DIR : voir fausse_camera.py.
+"""
+import os, sys
+from fausse_camera import CAMERA, serve, local_models
+from playwright.sync_api import sync_playwright
+
+OUT = "/tmp/ah"; os.makedirs(OUT, exist_ok=True)
+base = sys.argv[1] if len(sys.argv) > 1 else serve()
+errors = []
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--enable-unsafe-swiftshader"])
+    # Petite fenêtre aux proportions du Duo : le rendu se fait sans carte graphique.
+    ctx = b.new_context(viewport={"width": 335, "height": 435}, has_touch=True)
+    ctx.add_init_script(CAMERA)
+    pg = ctx.new_page(); pg.set_default_timeout(90000)
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    local_models(pg)
+    J = pg.evaluate
+    pg.goto(base + "ne-cligne-pas/")
+    pg.click("#btn-play")
+    pg.wait_for_function("() => document.getElementById('say').textContent.startsWith('Cligne')")
+    pg.wait_for_timeout(1500)
+    fps = J("() => new Promise((r) => { let n = 0; const t = performance.now(); const f = () => (++n, performance.now() - t > 3000 ? r(n / 3) : requestAnimationFrame(f)); f(); })")
+    print("images par seconde ici", round(fps, 1))
+    slow = max(260, int(2500 / max(fps, 1)))
+    def wink():
+        J("(ms) => __blink(ms)", min(slow, 480)); pg.wait_for_timeout(1300)
+    for _ in range(8):
+        if J("() => __ncp.game.state") != "wake": break
+        wink()
+    assert J("() => __ncp.game.state") == "play", "réveil non détecté"
+    print("réglage", J("() => [__ncp.det.rise, __ncp.det.closedAt]"), "pas", J("() => __ncp.game.step"))
+    pg.wait_for_timeout(1500); s0 = J("() => __ncp.game.step")
+    pg.wait_for_timeout(4000); assert J("() => __ncp.game.step") == s0, "elle bouge alors qu'on la regarde"
+    wink(); s1 = J("() => __ncp.game.step"); assert s1 == s0 + 1, (s0, s1)
+    pg.screenshot(path=f"{OUT}/ncp-1.png")
+    # Parallaxe : visage décalé vers la gauche de l'image, donc joueur parti vers sa droite.
+    J("() => { __cam.dx = -70 }"); pg.wait_for_timeout(900)
+    hx = J("() => __ncp.head.x"); print("tête à droite de", round(hx, 1), "cm"); assert hx > 1
+    J("() => { __cam.dx = 0 }"); pg.wait_for_timeout(700)
+    # Une erreur puis une porte entière.
+    def press(want):
+        k = J("(w) => { const g = __ncp.game; const i = g.keys.indexOf(g.code[g.typed]); const b = __ncp.r.keyAt(w ? i : (i + 1) % 8); return b; }", want)
+        pg.touchscreen.tap(k["x"], k["y"]) if False else pg.mouse.click(k["x"], k["y"])
+    press(True); assert J("() => __ncp.game.typed") == 1
+    press(False); assert J("() => __ncp.game.typed") == 0 and J("() => __ncp.game.errors") == 1
+    for _ in range(40):
+        if J("() => __ncp.game.state") != "play": break
+        press(True)
+    assert J("() => __ncp.game.state") == "rest"
+    pg.wait_for_timeout(1500); pg.screenshot(path=f"{OUT}/ncp-2.png")
+    pg.wait_for_function("() => __ncp.game.door === 2")
+    # Regarder ailleurs jusqu'à la prise, puis l'écran de fin avec la photo.
+    J("() => { __cam.face = false; setInterval(() => { if (__ncp.mode === 'caught') __cam.face = true; }, 30); }")
+    pg.wait_for_selector("#p-over:not([hidden])")
+    pg.wait_for_timeout(500); pg.screenshot(path=f"{OUT}/ncp-3.png")
+    assert "1 porte" in pg.inner_text("#over-title") and pg.is_visible("#photo")
+    assert J("() => document.getElementById('cam').srcObject") is None, "caméra restée allumée"
+    pg.click("#btn-again"); pg.wait_for_function("() => __ncp.mode === 'play' && __ncp.game.state === 'wake'")
+    pg.click("#btn-quit"); assert pg.is_visible("#p-menu") and "1 porte" in pg.inner_text("#best")
+    b.close()
+assert not [e for e in errors if "INFO" not in e], errors
+print("OK")

@@ -1,8 +1,12 @@
 # Jeux pour iPhone Duo
 
-Deux jeux web pensés pour l'écran pliable de l'iPhone Duo.
+Trois jeux web pensés pour l'écran pliable de l'iPhone Duo.
 
 **Jouer :** https://buje.github.io/air-hockey-duo/
+
+## Ne cligne pas
+
+Elle n'avance que quand tu ne la vois pas. La caméra avant repère tes clignements, l'image reste sur le téléphone. Peut faire sursauter.
 
 ## Flipper plié
 

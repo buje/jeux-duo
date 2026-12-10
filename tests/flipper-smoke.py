@@ -43,7 +43,7 @@ with sync_playwright() as p:
     home = page(626, 890, "accueil")
     home.goto(base); home.wait_for_timeout(600)
     links = home.eval_on_selector_all("a.card", "els => els.map(e => e.getAttribute('href'))")
-    assert links == ["air-hockey/", "flipper/"], links
+    assert links == ["air-hockey/", "flipper/", "ne-cligne-pas/"], links
     assert "Mis à jour" in home.inner_text("#date-flipper") and "Mis à jour" in home.inner_text("#date-air-hockey")
     home.screenshot(path=f"{OUT}/accueil.png")
     home.goto(base + "?join=ABCD"); home.wait_for_url("**/air-hockey/?join=ABCD", timeout=8000)

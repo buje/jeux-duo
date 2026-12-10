@@ -26,6 +26,7 @@
       background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
     a.card:hover, a.card:active { transform: translateY(-2px); border-color: var(--net); box-shadow: 0 0 40px rgba(128, 255, 184, 0.18); }
     .card svg { width: 100%; height: auto; border-radius: 14px; background: #070a16; }
+    .card img { width: 100%; height: auto; border-radius: 14px; display: block; }
     .card h2 { margin: 4px 0 0; font-size: 22px; letter-spacing: 0.04em; }
     .card p { margin: 0; opacity: 0.75; font-size: 15px; line-height: 1.45; }
     .how { font-size: 13px; color: var(--net); opacity: 1 !important; }
@@ -38,7 +39,7 @@
 <body>
   <main>
     <h1>JEUX POUR IPHONE <span>DUO</span></h1>
-    <p class="lead">Deux jeux pensés pour l'écran pliable. Choisis le tien.</p>
+    <p class="lead">Trois jeux pensés pour l'écran pliable. Choisis le tien.</p>
     <div class="games">
       <a class="card" href="air-hockey/">
         <svg viewBox="0 0 284 200" aria-hidden="true">
@@ -76,12 +77,22 @@
         <span class="go">Jouer</span>
         <p class="date" id="date-flipper"></p>
       </a>
+      <a class="card" href="ne-cligne-pas/">
+        <img src="ne-cligne-pas/carte.jpg" width="568" height="400" alt="">
+        <h2>Ne cligne pas</h2>
+        <p>Elle n'avance que quand tu ne la vois pas. Ouvre les verrous du bas sans la quitter des yeux. Peut faire sursauter.</p>
+        <p class="how">Téléphone plié comme un ordinateur portable, caméra avant</p>
+        <span class="go">Jouer</span>
+        <p class="date" id="date-ne-cligne-pas"></p>
+      </a>
     </div>
-    <footer>Les deux jeux marchent aussi sur un autre téléphone ou un ordinateur.</footer>
+    <footer>Les jeux marchent aussi sur un autre téléphone ou un ordinateur.</footer>
   </main>
   <script type="module">
     import { BUILD as airHockey } from './air-hockey/src/version.js';
     import { BUILD as flipper } from './flipper/src/version.js';
+    import { BUILD as neClignePas } from './ne-cligne-pas/src/version.js';
+    document.getElementById('date-ne-cligne-pas').textContent = 'Mis à jour le ' + neClignePas;
     document.getElementById('date-air-hockey').textContent = 'Mis à jour le ' + airHockey;
     document.getElementById('date-flipper').textContent = 'Mis à jour le ' + flipper;
   </script>

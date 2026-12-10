@@ -2,6 +2,7 @@
 export const DETECT = {
   rise: 0.22, // hausse du score au-dessus du niveau « yeux ouverts » pour suspecter un clignement
   reopen: 0.5, // part de la hausse à reperdre pour considérer l'œil rouvert
+  fall: 0.13, // durée maximale de la réouverture (0,07 s mesurée sur le Duo, 0,25 s quand le regard descend)
   maxBlink: 0.6, // au-delà, ce n'est pas un clignement (regard baissé ou yeux fermés)
   baseTau: 0.4, // vitesse d'adaptation du niveau « yeux ouverts »
   baseFall: 0.08, // adaptation plus rapide quand le score descend
@@ -18,4 +19,18 @@ export const PROTOCOL = {
   taps: 12,
   turns: 3,
   turnTime: 2.2,
+};
+
+export const GAME = {
+  steps: 8, // positions de la Veilleuse, la dernière est la prise
+  wakeBlinks: 3, // clignements pour lancer la partie, qui servent aussi à régler la détection
+  locks: 3, // verrous par porte
+  codeLength: [3, 4, 4, 5, 5, 6], // longueur du code selon la porte
+  shuffleFrom: 3, // à partir de cette porte, les touches changent de place après chaque bon symbole
+  startleFrom: 2, // à partir de cette porte, des bruits soudains
+  startleGap: [6, 13],
+  rest: 4.5, // repos entre deux portes : cligner est permis
+  retreat: 3, // pas rendus quand une porte s'ouvre
+  cooldown: 0.25, // temps minimal entre deux pas
+  awayEvery: 0.55, // un pas à ce rythme quand on ne regarde pas
 };

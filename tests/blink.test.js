@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { createDetector, step, setFront, yawOf } from '../ne-cligne-pas/src/blink.js';
+import { createDetector, step, setFront, yawOf, calibrate } from '../ne-cligne-pas/src/blink.js';
 import { matchBeeps, judge, packTrace } from '../ne-cligne-pas/src/report.js';
 
 // Joue un signal et renvoie les types d'événements. signal(t) donne le score ou un échantillon partiel.
@@ -63,4 +64,31 @@ test('verdicts', () => {
 });
 test('courbe compacte', () => {
   assert.equal(packTrace([{ face: true, blink: 0, down: 1 }, { face: false }]), '0z--');
+});
+
+// Mesures réelles faites sur l'iPhone Duo le 10/12/2026 (scores seulement, aucune image).
+const duo = JSON.parse(readFileSync(new URL('./fixtures/yeux-duo.json', import.meta.url)));
+const A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const replay = (trace, every = 1, d = createDetector()) => {
+  const out = [];
+  for (let i = 0; i < trace.length / 2; i += every) out.push(...step(d, { t: i / duo.fps, face: true, yaw: 0, blink: A.indexOf(trace[i * 2]) / 61 }));
+  return out;
+};
+for (const every of [1, 2, 3]) {
+  test(`mesures du Duo à ${60 / every} images par seconde : 10 clignements, aucune erreur`, () => {
+    assert.equal(count(replay(duo.open, every), 'blink'), 0);
+    const b = replay(duo.beeps, every).filter((e) => e.type === 'blink');
+    assert.equal(b.length, 10);
+    assert.equal(count(replay(duo.down, every), 'blink'), 0);
+    const d = createDetector();
+    calibrate(d, b.slice(0, 3));
+    assert.equal(count(replay(duo.beeps, every, d), 'blink'), 10);
+  });
+}
+test('yeux gardés fermés puis rouverts', () => {
+  const d = createDetector();
+  play((t) => (t > 1 ? 0.7 : 0.1), 3, 30, d);
+  assert.equal(d.closed, true);
+  step(d, { t: 3.1, face: true, yaw: 0, blink: 0.1 });
+  assert.equal(d.closed, false);
 });

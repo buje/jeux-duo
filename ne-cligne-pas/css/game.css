@@ -1,0 +1,37 @@
+:root { --bone: #efe4cf; --lamp: #ffb45e; --bg: #030406; }
+body { color: var(--bone); }
+#cam { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#shade { position: absolute; inset: 0 0 50% 0; pointer-events: none; background: radial-gradient(75% 85% at 50% 55%, transparent 55%, rgba(0, 0, 0, 0.7)); }
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#code { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 6px 10px; border-radius: 14px; background: rgba(3, 4, 6, 0.72); }
+#code:empty { display: none; }
+#code svg { width: clamp(30px, 8vmin, 48px); height: clamp(30px, 8vmin, 48px); padding: 5px; fill: var(--bone); opacity: 0.62; border-radius: 9px; }
+#code svg.now { opacity: 1; fill: #14100a; background: var(--lamp); }
+#code svg.done { opacity: 0.16; }
+#locks { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); font-size: 14px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+#btn-quit { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(4px, env(safe-area-inset-bottom)); pointer-events: auto; border: 0; background: none; color: var(--bone); opacity: 0.6; font-size: 14px; font-weight: 500; padding: 10px; }
+#say { position: absolute; left: 50%; top: 25%; transform: translate(-50%, -50%); width: min(88%, 460px); text-align: center; font-size: clamp(22px, 5.4vmin, 34px); font-weight: 700; line-height: 1.25; text-shadow: 0 2px 14px #000, 0 0 4px #000; }
+#say:empty { display: none; }
+
+/* Les panneaux occupent la moitié du bas, pour ne jamais couvrir le pli ni la Veilleuse. */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; text-align: center; line-height: 1.4;
+  padding: 12px max(24px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); overflow-y: auto; touch-action: pan-y; background: rgba(3, 4, 6, 0.86); }
+.sheet p { max-width: 440px; }
+.sheet h1, .sheet h2 { letter-spacing: 0; text-shadow: none; line-height: 1.1; }
+.sheet h1 { font-size: clamp(34px, 8vmin, 54px); }
+.sheet h2 { font-size: clamp(24px, 6vmin, 36px); margin-bottom: 6px; }
+.rule { font-size: 19px; font-weight: 600; color: var(--lamp); }
+.go { border: 0; background: var(--lamp); color: #1a0f04; font-size: 19px; padding: 14px 38px; border-radius: 14px; }
+.go:active { background: #ffc98a; }
+.go:disabled { opacity: 0.6; }
+.small { font-size: 12px; opacity: 0.62; }
+.best:empty { display: none; }
+.links { display: flex; gap: 20px; align-items: center; justify-content: center; }
+.links .link { color: var(--bone); padding: 8px; }
+a.back { color: var(--bone); padding: 8px; }
+#p-over { flex-direction: row; gap: 24px; flex-wrap: wrap; align-content: safe center; }
+#shot { margin: 0; font-size: 13px; }
+#photo { display: block; width: clamp(150px, 36vw, 240px); border-radius: 8px; border: 5px solid var(--bone); margin-bottom: 6px; }
+#p-over .go { margin: 14px 0 4px; }
+@media (max-height: 720px) { #photo { width: 130px; } .sheet { gap: 6px; } }

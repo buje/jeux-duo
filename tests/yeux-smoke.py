@@ -5,42 +5,12 @@ Demande `pip install scikit-image opencv-python`. Captures dans /tmp/ah.
 Usage : python3 tests/yeux-smoke.py [url de la racine du site]
 MP_DIR=dossier (package/ de @mediapipe/tasks-vision et face.task) pour servir MediaPipe en local.
 """
-import base64, http.server, json, os, socketserver, sys, threading
-import cv2
-from skimage import data
+import json, os, sys
+from fausse_camera import CAMERA, serve, local_models
 from playwright.sync_api import sync_playwright
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = "/tmp/ah"; os.makedirs(OUT, exist_ok=True)
-base = sys.argv[1] if len(sys.argv) > 1 else None
-MP = os.environ.get("MP_DIR")
-if not base:
-    class H(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
-        def log_message(self, *a): pass
-    srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), H)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{srv.server_address[1]}/"
-
-face = cv2.cvtColor(data.astronaut(), cv2.COLOR_RGB2BGR)[0:240, 64:384]
-png = base64.b64encode(cv2.imencode(".png", cv2.resize(face, (640, 480), interpolation=cv2.INTER_CUBIC))[1]).decode()
-CAMERA = """
-(() => {
-  const img = new Image(); img.src = 'data:image/png;base64,%s';
-  const c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d');
-  window.__cam = { closed: 0, face: true, eyes: %s };
-  setInterval(() => {
-    if (!__cam.face) { g.fillStyle = '#334'; g.fillRect(0, 0, 640, 480); return; }
-    g.drawImage(img, 0, 0);
-    if (__cam.closed) for (const [x, y] of __cam.eyes) {
-      g.fillStyle = '#c99a80'; g.beginPath(); g.ellipse(x, y, 22, 11, 0, 0, 7); g.fill();
-      g.strokeStyle = '#3a2018'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y + 4, 19, 6, 0, 0.1, 3.04); g.stroke();
-    }
-  }, 33);
-  window.__blink = (ms = 260) => { __cam.closed = 1; setTimeout(() => (__cam.closed = 0), ms); };
-  navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
-})();
-""" % (png, json.dumps(json.loads(os.environ.get("EYES", "[[277,202],[367,206]]"))))
+base = sys.argv[1] if len(sys.argv) > 1 else serve()
 
 errors, hosts = [], set()
 with sync_playwright() as p:
@@ -50,13 +20,7 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("request", lambda r: hosts.add((r.method, r.url.split("/")[2])) if r.url.startswith("http") else None)
-    if MP:
-        def local(route):
-            u = route.request.url
-            f = f"{MP}/face.task" if u.endswith(".task") else f"{MP}/package/" + u.split("tasks-vision@0.10.14/")[1]
-            t = "text/javascript" if f.endswith("js") else "application/wasm" if f.endswith("wasm") else "application/octet-stream"
-            route.fulfill(path=f, content_type=t, headers={"Access-Control-Allow-Origin": "*"})
-        pg.route("https://cdn.jsdelivr.net/**", local); pg.route("https://storage.googleapis.com/**", local)
+    local_models(pg)
     pg.goto(base + "ne-cligne-pas/test.html"); pg.wait_for_timeout(400)
     pg.screenshot(path=f"{OUT}/yeux-1.png")
     pg.click("#b-cam")
