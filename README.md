@@ -2,7 +2,7 @@
 
 Deux jeux web pensés pour l'écran pliable de l'iPhone Duo.
 
-**Jouer :** https://buje.github.io/air-hockey-duo/
+**Jouer :** https://buje.github.io/jeux-duo/
 
 ## Ne cligne pas
 
