@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="La tête du lutin">
+  <meta name="theme-color" content="#0b1f15">
+  <meta property="og:title" content="La tête du lutin">
+  <meta property="og:description" content="Refais les grimaces du lutin dans l'ordre. Tu tiens combien de temps ?">
+  <meta property="og:image" content="carte.jpg">
+  <title>La tête du lutin</title>
+  <link rel="icon" href="img/lutin-1.webp">
+  <link rel="stylesheet" href="../shared/ui.css">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <video id="cam" playsinline muted aria-hidden="true"></video>
+
+  <div id="top">
+    <div id="snow" aria-hidden="true"></div>
+    <div id="medal"><img id="elf" src="img/lutin-0.webp" alt="Le lutin" width="640" height="640"></div>
+    <div id="lives" role="img"></div>
+    <div id="round"></div>
+    <div id="dots" aria-hidden="true"></div>
+    <p id="say" role="status"></p>
+  </div>
+
+  <div id="bottom">
+    <canvas id="me" aria-label="Ton visage, comme dans un miroir"></canvas>
+    <div id="ring" aria-hidden="true"></div>
+    <div id="flash" aria-hidden="true"></div>
+    <button id="btn-quit" hidden>Quitter</button>
+    <pre id="mesures" hidden></pre>
+  </div>
+
+  <section class="sheet" id="p-menu">
+    <h1>La tête du lutin</h1>
+    <p class="rule" id="defi" hidden></p>
+    <p class="rule" id="tagline">Refais ses grimaces, dans l'ordre, sans te tromper.</p>
+    <p><span id="how"></span> Le lutin montre une grimace, tu la refais. À chaque manche il en ajoute une. <b>Tu as 3 essais.</b></p>
+    <button class="go" id="btn-play">Jouer</button>
+    <p class="best" id="best"></p>
+    <p class="small">Le jeu utilise <span id="which-cam">la caméra avant</span> et te prend en photo à chaque grimace réussie. Tout reste sur ton appareil, rien n'est envoyé.</p>
+    <p class="links"><button class="link" id="btn-sound">Son activé</button><a class="back" href="../">Tous les jeux</a></p>
+    <p class="small" id="build"></p>
+  </section>
+
+  <section class="sheet" id="p-over" hidden>
+    <img id="poster" alt="Tes grimaces en photo">
+    <div id="over-side">
+      <h2 id="over-score"></h2>
+      <p id="over-text"></p>
+      <label id="who">Ton nom <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Anonyme"></label>
+      <div class="pair"><button class="go" id="btn-share">Partager</button><button class="go alt" id="btn-again">Rejouer</button></div>
+      <p class="links"><button class="link" id="btn-dare">Copier le lien de défi</button><button class="link" id="btn-menu">Menu</button></p>
+    </div>
+  </section>
+
+  <div id="turn" role="status"><svg viewBox="0 0 256 256" aria-hidden="true"><path/></svg><p>Tourne le téléphone à la verticale</p></div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

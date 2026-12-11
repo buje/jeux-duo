@@ -1,10 +1,11 @@
 # Jeux pour iPhone Duo
 
-Deux jeux web pensés pour l'iPhone Duo (écran pliable). Projet de Thomas (GitHub `buje`), maintenu par Claude.
+Trois jeux web pensés pour l'iPhone Duo (écran pliable). Projet de Thomas (GitHub `buje`), maintenu par Claude.
 
 - En ligne : https://buje.github.io/jeux-duo/ (GitHub Pages, branche `main`, racine). La racine est une page d'accueil qui liste les jeux.
 - `air-hockey/` : air hockey, téléphone ouvert à plat, le pli est le filet. https://buje.github.io/jeux-duo/air-hockey/
 - `ne-cligne-pas/` : jeu d'horreur piloté par les yeux (caméra avant), téléphone plié. https://buje.github.io/jeux-duo/ne-cligne-pas/ (et `test.html`, page de mesure de la détection, hors accueil).
+- `tete-du-lutin/` : jeu de Noël, Simon de grimaces lues par la caméra avant, photos et montage à partager. https://buje.github.io/jeux-duo/tete-du-lutin/ (`?mesures` affiche les scores des grimaces en direct).
 - `shared/` : ce que les jeux ont en commun (`sound.js` moteur audio, `ui.css` panneaux et boutons).
 - `tests/` : tests des jeux.
 - Conception du air hockey : `docs/superpowers/specs/2026-11-16-air-hockey-duo-design.md`
@@ -26,7 +27,7 @@ Un dossier par jeu à la racine, avec son `index.html`, son `src/` et son `src/v
 ## Avant chaque mise en ligne
 
 1. Mettre à jour la date dans le `src/version.js` de chaque jeu modifié (heure de La Réunion).
-2. `npm test`, `npm run smoke` (air hockey), `python3 tests/accueil-smoke.py` (page d'accueil), `python3 tests/veilleuse-smoke.py` (ne cligne pas, partie complète) et `python3 tests/formats-smoke.py` (ne cligne pas sur téléphone, tablette, ordinateur et pliable) : tout doit passer. Si le jeu à distance est touché : `python3 tests/net-smoke.py` (demande `npm i peer` dans `/tmp/pj`).
+2. `npm test`, `npm run smoke` (air hockey), `python3 tests/accueil-smoke.py` (page d'accueil), `python3 tests/veilleuse-smoke.py` (ne cligne pas, partie complète) et `python3 tests/formats-smoke.py` (ne cligne pas sur téléphone, tablette, ordinateur et pliable), `python3 tests/lutin-smoke.py` (la tête du lutin) : tout doit passer. Si le jeu à distance est touché : `python3 tests/net-smoke.py` (demande `npm i peer` dans `/tmp/pj`).
 3. Pousser sur `main`. Thomas teste sur son iPhone Duo, le jeu ne se valide pas en local.
 4. Vérifier en ligne : `python3 tests/smoke.py https://buje.github.io/jeux-duo/air-hockey/` et `python3 tests/accueil-smoke.py https://buje.github.io/jeux-duo/`.
 
@@ -47,3 +48,4 @@ Un dossier par jeu à la racine, avec son `index.html`, son `src/` et son `src/v
 - Safari n'expose le pli que derrière des feature flags : le jeu déduit fermé ou ouvert de la taille de fenêtre (`classify` dans `air-hockey/src/display.js`).
 - Le ressenti (tactile, gestes système, chauffe, fluidité) ne se juge que sur l'appareil de Thomas. Lui demander ses retours plutôt que deviner.
 - Ne cligne pas : `ne-cligne-pas/src/device.js` reconnaît l'appareil (`fold`, `phone`, `tablet`, `desktop`) et contient tous les textes qui en dépendent. Le réglage d'inclinaison et l'autorisation du capteur n'existent que pour `fold`. Sur ordinateur et tablette le jeu est une colonne centrée. Téléphone couché : partie en pause et écran « Tourne le téléphone ».
+- La tête du lutin : les règles sont de Thomas (suite qui grandit d'une grimace par manche, 3 essais en tout, photo à chaque grimace validée, montage final avec bonnet et décor de Noël). `faces.js` et `game.js` sont purs. Les seuils des grimaces sont dans `config.js` et n'ont pas encore été réglés sur de vrais visages. Joues gonflées et langue tirée ne sont pas reconnues par MediaPipe, d'où leur absence. Images du lutin, du bonnet et du décor : Gemini (réflexion élevée), le lutin vient d'une planche 3 x 3 découpée. Aucun id d'élément ne doit s'appeler `dbg` : MediaPipe plante.

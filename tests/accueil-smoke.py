@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = "/tmp/ah"; os.makedirs(OUT, exist_ok=True)
-GAMES = ["air-hockey/", "ne-cligne-pas/"]
+GAMES = ["tete-du-lutin/", "air-hockey/", "ne-cligne-pas/"]
 base = sys.argv[1] if len(sys.argv) > 1 else None
 if not base:
     class H(http.server.SimpleHTTPRequestHandler):

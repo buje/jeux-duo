@@ -39,8 +39,16 @@
 <body>
   <main>
     <h1>JEUX POUR IPHONE <span>DUO</span></h1>
-    <p class="lead">Deux jeux pensés pour l'écran pliable. Choisis le tien.</p>
+    <p class="lead">Trois jeux pensés pour l'écran pliable. Choisis le tien.</p>
     <div class="games">
+      <a class="card" href="tete-du-lutin/">
+        <img src="tete-du-lutin/carte.jpg" width="568" height="400" alt="">
+        <h2>La tête du lutin</h2>
+        <p>Le lutin enchaîne les grimaces, tu les refais dans l'ordre. Une photo à chaque grimace et un montage de Noël à partager.</p>
+        <p class="how">N'importe quel téléphone, caméra avant</p>
+        <span class="go">Jouer</span>
+        <p class="date" id="date-tete-du-lutin"></p>
+      </a>
       <a class="card" href="air-hockey/">
         <svg viewBox="0 0 284 200" aria-hidden="true">
           <rect x="8" y="8" width="268" height="184" rx="6" fill="none" stroke="#6f8cff" stroke-width="2"/>
@@ -70,6 +78,8 @@
     <footer>Les jeux marchent aussi sur un autre téléphone ou un ordinateur.</footer>
   </main>
   <script type="module">
+    import { BUILD as lutin } from './tete-du-lutin/src/version.js';
+    document.getElementById('date-tete-du-lutin').textContent = 'Mis à jour le ' + lutin;
     import { BUILD as airHockey } from './air-hockey/src/version.js';
     import { BUILD as neClignePas } from './ne-cligne-pas/src/version.js';
     document.getElementById('date-ne-cligne-pas').textContent = 'Mis à jour le ' + neClignePas;

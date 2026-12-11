@@ -1,8 +1,12 @@
 # Jeux pour iPhone Duo
 
-Deux jeux web pensés pour l'écran pliable de l'iPhone Duo.
+Trois jeux web pensés pour l'écran pliable de l'iPhone Duo.
 
 **Jouer :** https://buje.github.io/jeux-duo/
+
+## La tête du lutin
+
+Le lutin montre une suite de grimaces, tu la refais dans l'ordre et elle grandit à chaque manche. Trois essais. Une photo à chaque grimace réussie, avec un bonnet de Noël, puis un montage à partager.
 
 ## Ne cligne pas
 
@@ -30,4 +34,5 @@ npm test        # physique, règles, géométrie
 npm run smoke   # air hockey dans Chrome sans écran
 python3 tests/accueil-smoke.py   # page d'accueil
 python3 tests/veilleuse-smoke.py # ne cligne pas, partie complète
+python3 tests/lutin-smoke.py     # la tête du lutin, partie complète
 ```
