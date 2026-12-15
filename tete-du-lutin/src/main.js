@@ -3,6 +3,7 @@ import { GRIMACES, BY, GAME } from './config.js';
 import { measure, neutralOf, scoresOf } from './faces.js';
 import { createGame, start as startGame, update, holding } from './game.js';
 import * as tracker from './tracker.js';
+import { cameraError, state as engine } from '../../shared/landmarker.js';
 import { snap, poster, drawHat, mirrored, labelOf } from './photo.js';
 import { play } from './audio.js';
 import { HEART, ROTATE } from './icons.js';
@@ -158,7 +159,7 @@ async function begin(button) {
   try {
     await Promise.all([tracker.start(video), hat.decode(), decor.decode(), ...cells.map((c) => c.decode())]);
   } catch (e) {
-    return menu(e?.name === 'NotAllowedError' ? 'Caméra refusée. Autorise-la pour ce site puis réessaie.' : `Ça n'a pas démarré : ${e?.message || e}`);
+    return menu(cameraError(e));
   } finally {
     button.disabled = false;
     button.textContent = label;
@@ -320,4 +321,4 @@ menu();
 requestAnimationFrame(frame);
 
 // Accès pour les tests : fake impose les scores des grimaces à la place de la caméra.
-window.__lutin = { get game() { return game; }, get mode() { return mode; }, get scores() { return scores; }, get shots() { return shots; }, set fake(v) { fake = v; } };
+window.__lutin = { get game() { return game; }, get mode() { return mode; }, get delegate() { return engine.delegate; }, get scores() { return scores; }, get shots() { return shots; }, set fake(v) { fake = v; } };

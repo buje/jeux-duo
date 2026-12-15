@@ -1,22 +1,8 @@
 // Caméra avant et MediaPipe Face Landmarker. L'analyse se fait sur l'appareil, aucune image n'est envoyée.
-const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+import * as face from '../../shared/landmarker.js';
 
-let landmarker = null;
 let lastTime = -1;
-
-async function loadModel() {
-  if (landmarker) return;
-  const vision = await import(`${MP}/vision_bundle.mjs`);
-  const files = await vision.FilesetResolver.forVisionTasks(`${MP}/wasm`);
-  const make = (delegate) =>
-    vision.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true });
-  try {
-    landmarker = await make('GPU');
-  } catch {
-    landmarker = await make('CPU');
-  }
-}
+const loadModel = () => face.load({ outputFaceBlendshapes: true });
 
 export async function start(video) {
   stop(video);
@@ -46,9 +32,10 @@ export function alive(video) {
 // Renvoie null s'il n'y a pas de nouvelle image. shapes : scores bruts par nom. roll : inclinaison de la tête en
 // degrés. marks : repères du visage en pixels de la vidéo (haut du front, menton, bords gauche et droit de l'image).
 export function read(video, now) {
-  if (!landmarker || !video.srcObject || video.readyState < 2 || video.currentTime === lastTime) return null;
+  if (!video.srcObject || video.readyState < 2 || video.currentTime === lastTime) return null;
+  const r = face.detect(video, now);
+  if (!r) return null;
   lastTime = video.currentTime;
-  const r = landmarker.detectForVideo(video, now);
   const cats = r.faceBlendshapes?.[0]?.categories;
   const lm = r.faceLandmarks?.[0];
   if (!cats || !lm) return { face: false };

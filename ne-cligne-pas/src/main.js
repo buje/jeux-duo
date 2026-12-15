@@ -8,6 +8,7 @@ import { GAME, PLACE } from './config.js';
 import { ICONS, DOOR, EYE } from './icons.js';
 import { play, ambience, music } from './audio.js';
 import * as tracker from './tracker.js';
+import { cameraError } from '../../shared/landmarker.js';
 import { advise, startMotion, currentAngle, drawSide } from './placement.js';
 import { readDevice, TEXTS } from './device.js';
 import { packTrace } from './report.js';
@@ -353,7 +354,7 @@ async function start(button, place = true) {
     tracker.stop(video);
     button.disabled = false;
     button.textContent = label;
-    return menu(e?.name === 'NotAllowedError' ? 'Caméra refusée. Autorise-la pour ce site puis réessaie.' : `Ça n'a pas démarré : ${e?.message || e}`);
+    return menu(cameraError(e));
   }
   button.disabled = false;
   button.textContent = label;

@@ -3,6 +3,7 @@ import { PROTOCOL as P, DETECT } from './config.js';
 import { createDetector, step, setFront } from './blink.js';
 import { matchBeeps, judge, packTrace } from './report.js';
 import * as tracker from './tracker.js';
+import { cameraError } from '../../shared/landmarker.js';
 import { BUILD } from './version.js';
 import { unlock, ready, tone } from '../../shared/sound.js';
 
@@ -81,8 +82,7 @@ function fail(e) {
   show('p-start');
   $('b-cam').disabled = false;
   $('b-cam').textContent = 'Réessayer';
-  const denied = e?.name === 'NotAllowedError';
-  $('live').textContent = denied ? 'Caméra refusée. Autorise-la pour ce site puis réessaie.' : `Ça n'a pas démarré : ${e?.message || e}`;
+  $('live').textContent = cameraError(e);
 }
 
 async function open() {

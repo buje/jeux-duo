@@ -1,33 +1,10 @@
 // Caméra avant et MediaPipe Face Landmarker. L'analyse se fait sur le téléphone, aucune image n'est envoyée.
 import { yawOf } from './blink.js';
+import * as face from '../../shared/landmarker.js';
 
-const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
-
-let landmarker = null;
 let lastTime = -1;
-export const info = { delegate: '', video: '' };
-
-async function loadModel() {
-  if (landmarker) return;
-  const vision = await import(`${MP}/vision_bundle.mjs`);
-  const files = await vision.FilesetResolver.forVisionTasks(`${MP}/wasm`);
-  const make = (delegate) =>
-    vision.FaceLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: MODEL, delegate },
-      runningMode: 'VIDEO',
-      numFaces: 1,
-      outputFaceBlendshapes: true,
-      outputFacialTransformationMatrixes: true,
-    });
-  try {
-    landmarker = await make('GPU');
-    info.delegate = 'GPU';
-  } catch {
-    landmarker = await make('CPU');
-    info.delegate = 'CPU';
-  }
-}
+export const info = { get delegate() { return face.state.delegate; }, video: '' };
+const loadModel = () => face.load({ outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true });
 
 // 30 images par seconde : la détection y est aussi bonne qu'à 60 (tests) et le téléphone chauffe deux fois moins.
 export async function start(video) {
@@ -81,9 +58,10 @@ export function alive(video, now) {
 
 // Renvoie null s'il n'y a pas de nouvelle image.
 export function read(video, now) {
-  if (!landmarker || !video.srcObject || video.readyState < 2 || video.currentTime === lastTime) return null;
+  if (!video.srcObject || video.readyState < 2 || video.currentTime === lastTime) return null;
+  const r = face.detect(video, now);
+  if (!r) return null;
   lastTime = video.currentTime;
-  const r = landmarker.detectForVideo(video, now);
   const shapes = r.faceBlendshapes?.[0]?.categories;
   const t = now / 1000;
   if (!shapes) return { t, face: false, blink: 0, down: 0, yaw: 0 };
